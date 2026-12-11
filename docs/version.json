@@ -1,0 +1,17 @@
+{
+  "appName": "Attire",
+  "versionCode": 5,
+  "versionName": "1.3.1",
+  "apkFile": "downloads/Attire-v1.3.1.apk",
+  "apkUrl": "https://reddy6upendra-tech.github.io/fitvault/downloads/Attire-v1.3.1.apk",
+  "downloadPageUrl": "https://reddy6upendra-tech.github.io/fitvault/",
+  "sizeBytes": 47021891,
+  "sizeMb": 44.84,
+  "sha256": "ff57a43002f1849e19a8058fee1154b8e40799c193b343bb65ed4390168110cb",
+  "minAndroidVersion": "Android 8.0 (API 26, 64-bit)",
+  "releaseNotes": [
+    "Fashion-CLIP distilled Dual-Head ML Vision (v3): sharply improved men's & women's clothing accuracy, neutral/wine color calibration, and neural+geometry upright rotation.",
+    "Removed 'Just Imported' clutter in Closet and fixed Fit footwear swap filtering strictly to Footwear.",
+    "New Asymmetric Editorial Moodboard outfit layout, transparent dual-tone hanger icon, and instant feedback toast with auto-close."
+  ]
+}

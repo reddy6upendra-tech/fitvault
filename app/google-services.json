@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "461441996133",
+    "project_id": "fitvault-96960",
+    "storage_bucket": "fitvault-96960.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:461441996133:android:477cdba7870e4784387d8c",
+        "android_client_info": {
+          "package_name": "com.fitvault.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNOGqdMXJp83af21fffPr02wtpexvVpK4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

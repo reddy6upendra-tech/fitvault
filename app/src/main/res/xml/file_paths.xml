@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="wardrobe" path="wardrobe/" />
+    <files-path name="profile" path="profile/" />
+    <files-path name="tryon_cache" path="tryon_cache/" />
+    <files-path name="mirror_checks" path="mirror_checks/" />
+    <files-path name="hairstyles" path="hairstyles/" />
+    <cache-path name="camera_temp" path="camera_temp/" />
+    <cache-path name="share_cards" path="share_cards/" />
+</paths>

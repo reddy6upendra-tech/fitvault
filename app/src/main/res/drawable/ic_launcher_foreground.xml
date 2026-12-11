@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Champagne sandstone outer rim so the hanger stays legible on dark or light wallpapers -->
+    <path
+        android:strokeColor="#DFC496"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M49,39 C49,33 59,33 59,39 C59,43 54,45 54,49 L27,67 C24,69 25.5,73 29.5,73 L78.5,73 C82.5,73 84,69 81,67 L54,49" />
+    <!-- Espresso ink hanger silhouette -->
+    <path
+        android:strokeColor="#181512"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M49,39 C49,33 59,33 59,39 C59,43 54,45 54,49 L27,67 C24,69 25.5,73 29.5,73 L78.5,73 C82.5,73 84,69 81,67 L54,49" />
+</vector>

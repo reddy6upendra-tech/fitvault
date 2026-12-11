@@ -1,0 +1,21 @@
+# Android & Gradle local files
+*.iml
+.gradle/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+build/
+app/build/
+*.apk
+!docs/downloads/*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+.DS_Store
+Thumbs.db
