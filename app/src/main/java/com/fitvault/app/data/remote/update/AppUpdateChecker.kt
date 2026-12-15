@@ -51,8 +51,10 @@ class AppUpdateChecker(
             prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
 
             val body = runCatching {
+                val sep = if ('?' in AppConfig.UPDATE_VERSION_URL) "&" else "?"
+                val bustedUrl = "${AppConfig.UPDATE_VERSION_URL}${sep}t=$now"
                 val request = Request.Builder()
-                    .url(AppConfig.UPDATE_VERSION_URL)
+                    .url(bustedUrl)
                     .cacheControl(CacheControl.FORCE_NETWORK)
                     .get()
                     .build()

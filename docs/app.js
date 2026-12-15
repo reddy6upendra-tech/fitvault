@@ -48,21 +48,9 @@
     document.body.removeChild(a);
   }
 
-  async function handleDownloadClick(e) {
+  function handleDownloadClick(e) {
     e.preventDefault();
-    if (window.location.protocol.startsWith("http")) {
-      try {
-        const res = await fetch(APK_URL, { method: "HEAD", cache: "no-store" });
-        if (!res.ok) {
-          alert("APK download could not be reached right now (HTTP " + res.status + "). Please try again.");
-          return;
-        }
-      } catch (_) {
-        // Proceed with direct download link cleanly
-      }
-    }
-    startRealApkDownload();
-    setTimeout(openModal, 500);
+    openModal();
   }
 
   downloadButtons.forEach((btn) => {
@@ -70,9 +58,23 @@
   });
 
   if (retryDownloadLink) {
-    retryDownloadLink.addEventListener("click", (e) => {
+    retryDownloadLink.addEventListener("click", async (e) => {
       e.preventDefault();
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const res = await fetch(APK_URL, { method: "HEAD", cache: "no-store" });
+          if (!res.ok) {
+            alert("APK download could not be reached right now (HTTP " + res.status + "). Please try again.");
+            return;
+          }
+        } catch (_) {}
+      }
       startRealApkDownload();
+      const origText = retryDownloadLink.textContent;
+      retryDownloadLink.textContent = "Downloading APK... ✓";
+      setTimeout(() => {
+        retryDownloadLink.textContent = origText;
+      }, 3000);
     });
   }
 

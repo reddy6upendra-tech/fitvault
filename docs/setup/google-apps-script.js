@@ -309,6 +309,10 @@ function upsertInstall_(sheet, installId, nowIso, version, device) {
   return true;
 }
 
+function testTelegramAlert() {
+  notifyTelegram_("✅ Attire Telegram alerts connected successfully!");
+}
+
 function notifyTelegram_(text) {
   try {
     var props = PropertiesService.getScriptProperties();

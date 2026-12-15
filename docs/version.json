@@ -1,9 +1,15 @@
 {
+  "appName": "Attire",
   "versionCode": 6,
   "versionName": "1.4.0",
+  "apkFile": "downloads/Attire-v1.4.0.apk",
   "apkUrl": "https://reddy6upendra-tech.github.io/fitvault/downloads/Attire-v1.4.0.apk",
   "sizeBytes": 47222139,
   "sizeMb": 45.03,
-  "sha256": "6f9983b31a6c0acb438f5593a03efdadfa2efb424b80be0594727e490c73bc63",
-  "releaseNotes": "v1.4.0: Upgraded ML v4 classification, structured Flat-Lay outfit cards, photo upload tips, Editorial share cards with invite link, and gentle non-spam reminders."
+  "sha256": "97298b42cc4d9fabad95403d7c3e25275f7f573e92c58662e7010a945ebb5955",
+  "releaseNotes": [
+    "Upgraded ML v4 on-device clothing recognition & rotation",
+    "Structured Flat-Lay outfit cards & clear photo upload tips",
+    "Editorial share cards with invite link & gentle check-ins"
+  ]
 }

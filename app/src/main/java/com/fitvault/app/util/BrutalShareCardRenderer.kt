@@ -43,7 +43,7 @@ object BrutalShareCardRenderer {
         sharePngFile(
             context,
             file,
-            "Styled with Attire (${outfit.title}) — free offline AI wardrobe & outfit app: $siteHost"
+            "Styled with Attire (${outfit.title}) — free offline wardrobe & outfit app: $siteHost"
         )
     }
 

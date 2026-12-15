@@ -190,6 +190,73 @@ fun FitScreen(
                 }
             }
 
+            // Gentle non-spam reminder shown at top (at most one card at a time)
+            val showShareNudge = viewModel.shouldShowShareNudge(orderedOutfits.isNotEmpty())
+            val showFeedbackNudge = !showShareNudge && viewModel.shouldShowFeedbackNudge(data.allItems.size)
+            if (showShareNudge) {
+                item {
+                    val firstOutfit = orderedOutfits.first()
+                    val firstItems = firstOutfit.itemIds.mapNotNull { data.itemsById[it] }
+                    BrutalCard(containerColor = BrutalColors.White) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("LOVE YOUR LOOK?", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Share your flat-lay card with a friend & invite them to Attire.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrutalColors.MutedText
+                                )
+                            }
+                            IconButton(onClick = viewModel::dismissShareNudge) {
+                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BrutalColors.MutedText)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        BrutalButton(
+                            text = "Share Outfit Card",
+                            icon = Icons.Default.Share,
+                            compact = true,
+                            containerColor = BrutalColors.Yellow,
+                            onClick = { viewModel.shareOutfitCard(context, firstOutfit, firstItems) }
+                        )
+                    }
+                }
+            } else if (showFeedbackNudge) {
+                item {
+                    BrutalCard(containerColor = BrutalColors.White) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("QUICK 5-SECOND CHECK-IN", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Enjoying Attire? Tell us how we can make your closet smarter.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrutalColors.MutedText
+                                )
+                            }
+                            IconButton(onClick = viewModel::dismissFeedbackNudge) {
+                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BrutalColors.MutedText)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        BrutalButton(
+                            text = "Rate Attire (5★)",
+                            icon = Icons.Default.Star,
+                            compact = true,
+                            containerColor = BrutalColors.Lime,
+                            onClick = { showQuickFeedbackSheet = true }
+                        )
+                    }
+                }
+            }
+
             item {
                 BrutalCard(containerColor = BrutalColors.White) {
                     BrutalSectionHeader(title = "Occasion")
@@ -276,73 +343,6 @@ fun FitScreen(
                         onTogglePin = { viewModel.togglePinOutfit(outfit) },
                         onShareCard = { viewModel.shareOutfitCard(context, outfit, outfitItems) }
                     )
-                }
-
-                // Gentle non-spam reminder (at most one card shown at a time)
-                val showShareNudge = viewModel.shouldShowShareNudge(orderedOutfits.isNotEmpty())
-                val showFeedbackNudge = !showShareNudge && viewModel.shouldShowFeedbackNudge(data.allItems.size)
-                if (showShareNudge) {
-                    item {
-                        val firstOutfit = orderedOutfits.first()
-                        val firstItems = firstOutfit.itemIds.mapNotNull { data.itemsById[it] }
-                        BrutalCard(containerColor = BrutalColors.White) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("LOVE YOUR LOOK?", style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        "Share your flat-lay card with a friend & invite them to Attire.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = BrutalColors.MutedText
-                                    )
-                                }
-                                IconButton(onClick = viewModel::dismissShareNudge) {
-                                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BrutalColors.MutedText)
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            BrutalButton(
-                                text = "Share Outfit Card",
-                                icon = Icons.Default.Share,
-                                compact = true,
-                                containerColor = BrutalColors.Yellow,
-                                onClick = { viewModel.shareOutfitCard(context, firstOutfit, firstItems) }
-                            )
-                        }
-                    }
-                } else if (showFeedbackNudge) {
-                    item {
-                        BrutalCard(containerColor = BrutalColors.White) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("QUICK 5-SECOND CHECK-IN", style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        "Enjoying Attire? Tell us how we can make your closet smarter.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = BrutalColors.MutedText
-                                    )
-                                }
-                                IconButton(onClick = viewModel::dismissFeedbackNudge) {
-                                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BrutalColors.MutedText)
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            BrutalButton(
-                                text = "Rate Attire (5★)",
-                                icon = Icons.Default.Star,
-                                compact = true,
-                                containerColor = BrutalColors.Lime,
-                                onClick = { showQuickFeedbackSheet = true }
-                            )
-                        }
-                    }
                 }
             }
         }
