@@ -378,6 +378,22 @@ fun ClosetScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = BrutalColors.MutedText
                 )
+                BrutalCard(
+                    containerColor = BrutalColors.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "PHOTO TIPS FOR BEST ACCURACY",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = BrutalColors.Black
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "• Shoot in bright, even light (avoid harsh dark shadows)\n• Lay clothes flat on a plain or light-colored surface\n• Keep one garment per photo, unfolded if possible",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BrutalColors.MutedText
+                    )
+                }
                 BrutalButton(
                     text = "Bulk Gallery Import (Up to 20)",
                     icon = Icons.Default.PhotoLibrary,

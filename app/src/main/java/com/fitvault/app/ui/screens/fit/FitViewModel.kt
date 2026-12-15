@@ -36,7 +36,9 @@ data class FitUiState(
     val isRefreshingWeather: Boolean = false,
     val tryingOnOutfitIds: Set<String> = emptySet(),
     val error: String? = null,
-    val fullscreenTryOnPath: String? = null
+    val fullscreenTryOnPath: String? = null,
+    val shareNudgeDismissedSession: Boolean = false,
+    val feedbackNudgeDismissedSession: Boolean = false
 )
 
 data class FitDataSnapshot(
@@ -184,6 +186,8 @@ class FitViewModel(
     }
 
     fun shareOutfitCard(context: Context, outfit: OutfitEntity, items: List<ClothingItemEntity>) {
+        analyticsManager?.markOutfitShared()
+        _uiState.value = _uiState.value.copy(shareNudgeDismissedSession = true)
         viewModelScope.launch {
             runCatching {
                 BrutalShareCardRenderer.shareOutfitCard(
@@ -195,6 +199,39 @@ class FitViewModel(
             }.onFailure { err ->
                 _uiState.value = _uiState.value.copy(error = err.message ?: "Could not share outfit card.")
             }
+        }
+    }
+
+    fun shouldShowShareNudge(hasOutfits: Boolean): Boolean {
+        if (_uiState.value.shareNudgeDismissedSession) return false
+        return analyticsManager?.shouldShowShareNudge(hasOutfits) == true
+    }
+
+    fun dismissShareNudge() {
+        analyticsManager?.dismissShareNudge()
+        _uiState.value = _uiState.value.copy(shareNudgeDismissedSession = true)
+    }
+
+    fun shouldShowFeedbackNudge(closetCount: Int): Boolean {
+        if (_uiState.value.feedbackNudgeDismissedSession) return false
+        return analyticsManager?.shouldShowFeedbackNudge(closetCount) == true
+    }
+
+    fun dismissFeedbackNudge() {
+        analyticsManager?.dismissFeedbackNudge()
+        _uiState.value = _uiState.value.copy(feedbackNudgeDismissedSession = true)
+    }
+
+    fun submitQuickAppRating(rating: Int, message: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            analyticsManager?.submitFeedback(
+                rating = rating,
+                category = "General",
+                message = message,
+                contact = ""
+            )
+            _uiState.value = _uiState.value.copy(feedbackNudgeDismissedSession = true)
+            onDone()
         }
     }
 

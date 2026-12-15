@@ -1132,7 +1132,7 @@ class OnDeviceVisionAnalyzer(
     companion object {
         private const val ASSET_FACE_LANDMARKER = "face_landmarker.task"
         private const val ASSET_SELFIE_SEGMENTER = "selfie_multiclass_256x256.tflite"
-        private const val ASSET_FASHION_MODEL = "fitvault_fashion_v3_dyn.tflite"
+        private const val ASSET_FASHION_MODEL = "fitvault_fashion_v4_dyn.tflite"
 
         internal val FASHION_CLASSES = listOf(
             "TShirt", "PoloShirt", "CasualShirt", "Sweater",

@@ -549,46 +549,16 @@ fun OutfitFlatLayCollage(
     val footItem = items.firstOrNull { it.category == "FOOTWEAR" }
     val accItems = items.filter { it.category == "ACCESSORY" }
 
-    val placed = buildList<Triple<ClothingItemEntity, FloatArray, Float>> {
-        // Asymmetric Staggered Moodboard: balanced horizontal spread, subtle overlap, zero empty right-side voids.
-        if (fullBody != null) {
-            bottomItem?.let { add(Triple(it, floatArrayOf(0.46f, 0.34f, 0.42f, 0.50f), 2f)) }
-            add(Triple(fullBody, floatArrayOf(0.05f, 0.04f, 0.55f, 0.88f), -1.5f))
-            outerItem?.let { add(Triple(it, floatArrayOf(0.50f, 0.06f, 0.44f, 0.44f), 2.5f)) }
-            footItem?.let { add(Triple(it, floatArrayOf(0.55f, 0.54f, 0.40f, 0.40f), -3f)) }
-            accItems.firstOrNull()?.let {
-                val yAcc = if (outerItem != null) 0.40f else 0.14f
-                add(Triple(it, floatArrayOf(0.66f, yAcc, 0.28f, 0.28f), 4f))
-            }
-        } else if (topItem != null || bottomItem != null) {
-            val hasOuterOrAcc = outerItem != null || accItems.isNotEmpty()
-            if (!hasOuterOrAcc && topItem != null && bottomItem != null && footItem != null) {
-                // Classic 3-piece asymmetric moodboard: Top top-left -> overlapping Bottom center -> Footwear prominent mid-right
-                add(Triple(bottomItem, floatArrayOf(0.24f, 0.36f, 0.44f, 0.60f), 1.8f))
-                add(Triple(topItem, floatArrayOf(0.04f, 0.03f, 0.48f, 0.50f), -2.0f))
-                add(Triple(footItem, floatArrayOf(0.60f, 0.26f, 0.36f, 0.48f), -3.5f))
-            } else {
-                // Balanced 4–5 piece moodboard: staggered left/center clothes + outerwear & footwear balanced on right
-                bottomItem?.let { add(Triple(it, floatArrayOf(0.14f, 0.38f, 0.46f, 0.58f), -1.5f)) }
-                topItem?.let { add(Triple(it, floatArrayOf(0.04f, 0.03f, 0.47f, 0.48f), 1.8f)) }
-                outerItem?.let { add(Triple(it, floatArrayOf(0.49f, 0.06f, 0.45f, 0.45f), 2.6f)) }
-                footItem?.let { add(Triple(it, floatArrayOf(0.57f, 0.54f, 0.38f, 0.42f), -3.0f)) }
-                accItems.firstOrNull()?.let {
-                    val xAcc = if (outerItem == null) 0.60f else 0.49f
-                    val yAcc = if (outerItem == null) 0.12f else 0.42f
-                    add(Triple(it, floatArrayOf(xAcc, yAcc, 0.30f, 0.28f), 3.5f))
-                }
-                accItems.getOrNull(1)?.let {
-                    add(Triple(it, floatArrayOf(0.72f, 0.34f, 0.24f, 0.24f), -4f))
-                }
-            }
-        } else {
-            items.take(4).forEachIndexed { idx, piece ->
-                val col = idx % 2
-                val row = idx / 2
-                add(Triple(piece, floatArrayOf(0.08f + col * 0.44f, 0.06f + row * 0.44f, 0.42f, 0.42f), if (idx % 2 == 0) -2f else 2f))
-            }
-        }
+    val orderedItems = remember(items) {
+        buildList {
+            fullBody?.let { add(it) }
+            topItem?.let { add(it) }
+            bottomItem?.let { add(it) }
+            outerItem?.let { add(it) }
+            footItem?.let { add(it) }
+            accItems.forEach { add(it) }
+            items.forEach { if (!contains(it)) add(it) }
+        }.take(6)
     }
 
     Column(
@@ -604,72 +574,20 @@ fun OutfitFlatLayCollage(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(292.dp)
-        ) {
-            val canvasW = maxWidth
-            val canvasH = maxHeight
-
-            // Subtle tonal studio backing panels behind moodboard quadrants for visual grounding
-            Box(
-                modifier = Modifier
-                    .offset(x = canvasW * 0.02f, y = canvasH * 0.02f)
-                    .size(width = canvasW * 0.56f, height = canvasH * 0.62f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFF2ECE1).copy(alpha = 0.42f))
-            )
-            Box(
-                modifier = Modifier
-                    .offset(x = canvasW * 0.46f, y = canvasH * 0.20f)
-                    .size(width = canvasW * 0.52f, height = canvasH * 0.72f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFEDE2CE).copy(alpha = 0.32f))
-            )
-
-            placed.forEach { (item, rect, tilt) ->
-                val imgPath = listOf(item.cutoutImagePath, item.originalImagePath)
-                    .firstOrNull { File(it).exists() }
-                val xDp = canvasW * rect[0]
-                val yDp = canvasH * rect[1]
-                val wDp = canvasW * rect[2]
-                val hDp = canvasH * rect[3]
-
+        if (onItemClick != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "FLAT-LAY CARD",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = BrutalColors.MutedText
+                )
                 Box(
                     modifier = Modifier
-                        .offset(x = xDp, y = yDp)
-                        .size(width = wDp, height = hDp)
-                        .graphicsLayer { rotationZ = tilt }
-                        .clip(RoundedCornerShape(10.dp))
-                        .let { m -> if (onItemClick != null) m.clickable { onItemClick(item) } else m },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (imgPath != null) {
-                        AsyncImage(
-                            model = File(imgPath),
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(BrutalColors.SoftGrey, RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(item.name, style = MaterialTheme.typography.labelSmall, color = BrutalColors.MutedText)
-                        }
-                    }
-                }
-            }
-
-            if (onItemClick != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .background(BrutalColors.White.copy(alpha = 0.88f), RoundedCornerShape(20.dp))
+                        .background(BrutalColors.White, RoundedCornerShape(20.dp))
                         .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(20.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
@@ -678,6 +596,72 @@ fun OutfitFlatLayCollage(
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = BrutalColors.MutedText
                     )
+                }
+            }
+        }
+
+        val rows = remember(orderedItems) { orderedItems.chunked(2) }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            rows.forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        val imgPath = listOf(item.cutoutImagePath, item.originalImagePath)
+                            .firstOrNull { File(it).exists() }
+                        val cardHeight = when {
+                            rowItems.size == 1 && rows.size == 1 -> 206.dp
+                            rowItems.size == 1 -> 122.dp
+                            else -> 144.dp
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(cardHeight)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(BrutalColors.White)
+                                .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(12.dp))
+                                .let { m -> if (onItemClick != null) m.clickable { onItemClick(item) } else m }
+                                .padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (imgPath != null) {
+                                    AsyncImage(
+                                        model = File(imgPath),
+                                        contentDescription = item.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BrutalColors.MutedText
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = item.category,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = BrutalColors.MutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

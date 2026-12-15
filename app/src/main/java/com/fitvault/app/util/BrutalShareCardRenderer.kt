@@ -14,6 +14,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
+import com.fitvault.app.AppConfig
 import com.fitvault.app.data.local.db.ClothingItemEntity
 import com.fitvault.app.data.local.db.HairstyleCheckEntity
 import com.fitvault.app.data.local.db.MirrorCheckEntity
@@ -38,7 +39,12 @@ object BrutalShareCardRenderer {
         val file = withContext(Dispatchers.IO) {
             renderOutfitPng(shareDir, outfit, items)
         }
-        sharePngFile(context, file, "Styled with Attire: ${outfit.title}")
+        val siteHost = AppConfig.WEBSITE_BASE_URL
+        sharePngFile(
+            context,
+            file,
+            "Styled with Attire (${outfit.title}) — free offline AI wardrobe & outfit app: $siteHost"
+        )
     }
 
     suspend fun shareMirrorCheckCard(
@@ -117,10 +123,10 @@ object BrutalShareCardRenderer {
             }
         }
 
-        drawBrutalCard(canvas, 56f, 950f, WIDTH - 56f, 1280f, Color.parseColor("#C4B5FD"))
+        drawBrutalCard(canvas, 56f, 950f, WIDTH - 56f, 1280f, Color.parseColor("#EDE2CE"), shadow = 0f)
         val piecesLine = items.joinToString(" • ") { it.name }
-        drawBrutalText(canvas, "PIECES: $piecesLine", 80f, 975f, WIDTH - 160, 26f, bold = true)
-        drawBrutalText(canvas, outfit.bodyAndSkinMatchReason, 80f, 1085f, WIDTH - 160, 24f, bold = false)
+        drawBrutalText(canvas, "PIECES: $piecesLine", 80f, 975f, WIDTH - 160, 26f, bold = true, color = Color.parseColor("#181512"))
+        drawBrutalText(canvas, outfit.bodyAndSkinMatchReason, 80f, 1085f, WIDTH - 160, 24f, bold = false, color = Color.parseColor("#544D44"))
 
         drawFooter(canvas)
         return writeTempSharePng(shareDir, bmp, "fit_${outfit.id}")
@@ -215,7 +221,16 @@ object BrutalShareCardRenderer {
 
     private fun drawFooter(canvas: Canvas) {
         drawBrutalCard(canvas, 56f, 1320f, WIDTH - 56f, 1396f, Color.parseColor("#181512"), shadow = 0f)
-        drawBrutalText(canvas, "CURATED WITH ATTIRE • EDITORIAL LOOKBOOK", 84f, 1342f, WIDTH - 168, 28f, bold = true, color = Color.parseColor("#FAF7F2"))
+        drawBrutalText(
+            canvas,
+            "STYLED WITH ATTIRE  •  FREE OFFLINE WARDROBE  •  ATTIRE.APP",
+            84f,
+            1342f,
+            WIDTH - 168,
+            24f,
+            bold = true,
+            color = Color.parseColor("#FAF7F2")
+        )
     }
 
     private fun drawBrutalCard(

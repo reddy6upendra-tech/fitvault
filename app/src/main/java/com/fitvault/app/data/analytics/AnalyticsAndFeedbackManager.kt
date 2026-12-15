@@ -78,6 +78,8 @@ class AnalyticsAndFeedbackManager(
 
     fun trackAppSessionAsync() {
         scope.launch {
+            val nextOpens = prefs.getInt(KEY_APP_OPEN_COUNT, 0) + 1
+            prefs.edit().putInt(KEY_APP_OPEN_COUNT, nextOpens).apply()
             val today = LocalDate.now().toString()
             val isFirstLaunch = !prefs.getBoolean(KEY_INSTALL_SENT, false)
             if (isFirstLaunch) {
@@ -141,6 +143,7 @@ class AnalyticsAndFeedbackManager(
         }
 
         val ok = postJson(endpoint, json.encodeToString(payload))
+        prefs.edit().putBoolean(KEY_FEEDBACK_SUBMITTED, true).apply()
         if (ok) {
             FeedbackSubmissionOutcome.SENT_ONLINE
         } else {
@@ -218,10 +221,44 @@ class AnalyticsAndFeedbackManager(
         }.getOrDefault(false)
     }
 
+    fun shouldShowShareNudge(hasOutfits: Boolean): Boolean {
+        if (!hasOutfits || prefs.getBoolean(KEY_SHARED_ONCE, false)) return false
+        val opens = prefs.getInt(KEY_APP_OPEN_COUNT, 1)
+        val dismissedAt = prefs.getLong(KEY_SHARE_DISMISSED_AT, 0L)
+        val sevenDaysMs = 7L * 24L * 60L * 60L * 1000L
+        return opens >= 2 && (dismissedAt == 0L || System.currentTimeMillis() - dismissedAt > sevenDaysMs)
+    }
+
+    fun markOutfitShared() {
+        prefs.edit().putBoolean(KEY_SHARED_ONCE, true).apply()
+    }
+
+    fun dismissShareNudge() {
+        prefs.edit().putLong(KEY_SHARE_DISMISSED_AT, System.currentTimeMillis()).apply()
+    }
+
+    fun shouldShowFeedbackNudge(closetCount: Int): Boolean {
+        if (prefs.getBoolean(KEY_FEEDBACK_SUBMITTED, false)) return false
+        val opens = prefs.getInt(KEY_APP_OPEN_COUNT, 1)
+        if (opens < 5 && closetCount < 10) return false
+        val dismissedAt = prefs.getLong(KEY_FEEDBACK_DISMISSED_AT, 0L)
+        val thirtyDaysMs = 30L * 24L * 60L * 60L * 1000L
+        return dismissedAt == 0L || System.currentTimeMillis() - dismissedAt > thirtyDaysMs
+    }
+
+    fun dismissFeedbackNudge() {
+        prefs.edit().putLong(KEY_FEEDBACK_DISMISSED_AT, System.currentTimeMillis()).apply()
+    }
+
     companion object {
         private const val KEY_INSTALL_ID = "install_id"
         private const val KEY_INSTALL_SENT = "install_sent"
         private const val KEY_LAST_ACTIVE_DATE = "last_active_date"
         private const val KEY_PENDING_FEEDBACK = "pending_feedback"
+        private const val KEY_APP_OPEN_COUNT = "app_open_count"
+        private const val KEY_SHARED_ONCE = "shared_once"
+        private const val KEY_SHARE_DISMISSED_AT = "share_dismissed_at"
+        private const val KEY_FEEDBACK_SUBMITTED = "feedback_submitted"
+        private const val KEY_FEEDBACK_DISMISSED_AT = "feedback_dismissed_at"
     }
 }

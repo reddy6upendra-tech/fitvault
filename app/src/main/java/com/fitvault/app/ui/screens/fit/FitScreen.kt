@@ -35,15 +35,18 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +107,9 @@ fun FitScreen(
     var tryOnHandoffOutfit by remember { mutableStateOf<OutfitEntity?>(null) }
     var swapTarget by remember { mutableStateOf<SwapTarget?>(null) }
     var pendingImportOutfitId by remember { mutableStateOf<String?>(null) }
+    var showQuickFeedbackSheet by remember { mutableStateOf(false) }
+    var quickRating by remember { mutableStateOf(5) }
+    var quickNote by remember { mutableStateOf("") }
 
     val tryOnImportPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -271,6 +277,118 @@ fun FitScreen(
                         onShareCard = { viewModel.shareOutfitCard(context, outfit, outfitItems) }
                     )
                 }
+
+                // Gentle non-spam reminder (at most one card shown at a time)
+                val showShareNudge = viewModel.shouldShowShareNudge(orderedOutfits.isNotEmpty())
+                val showFeedbackNudge = !showShareNudge && viewModel.shouldShowFeedbackNudge(data.allItems.size)
+                if (showShareNudge) {
+                    item {
+                        val firstOutfit = orderedOutfits.first()
+                        val firstItems = firstOutfit.itemIds.mapNotNull { data.itemsById[it] }
+                        BrutalCard(containerColor = BrutalColors.White) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("LOVE YOUR LOOK?", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "Share your flat-lay card with a friend & invite them to Attire.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = BrutalColors.MutedText
+                                    )
+                                }
+                                IconButton(onClick = viewModel::dismissShareNudge) {
+                                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BrutalColors.MutedText)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            BrutalButton(
+                                text = "Share Outfit Card",
+                                icon = Icons.Default.Share,
+                                compact = true,
+                                containerColor = BrutalColors.Yellow,
+                                onClick = { viewModel.shareOutfitCard(context, firstOutfit, firstItems) }
+                            )
+                        }
+                    }
+                } else if (showFeedbackNudge) {
+                    item {
+                        BrutalCard(containerColor = BrutalColors.White) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("QUICK 5-SECOND CHECK-IN", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "Enjoying Attire? Tell us how we can make your closet smarter.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = BrutalColors.MutedText
+                                    )
+                                }
+                                IconButton(onClick = viewModel::dismissFeedbackNudge) {
+                                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BrutalColors.MutedText)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            BrutalButton(
+                                text = "Rate Attire (5★)",
+                                icon = Icons.Default.Star,
+                                compact = true,
+                                containerColor = BrutalColors.Lime,
+                                onClick = { showQuickFeedbackSheet = true }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQuickFeedbackSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showQuickFeedbackSheet = false },
+            containerColor = BrutalColors.Cream
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("RATE ATTIRE", style = MaterialTheme.typography.headlineSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..5).forEach { star ->
+                        BrutalTagChip(
+                            label = "$star ★",
+                            selected = quickRating >= star,
+                            selectedColor = BrutalColors.Yellow,
+                            onClick = { quickRating = star }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = quickNote,
+                    onValueChange = { quickNote = it },
+                    label = { Text("Message (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3
+                )
+                BrutalButton(
+                    text = "Send Feedback",
+                    containerColor = BrutalColors.Lime,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        showQuickFeedbackSheet = false
+                        viewModel.submitQuickAppRating(quickRating, quickNote) {
+                            Toast.makeText(context, "Feedback submitted! Thank you.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
     }

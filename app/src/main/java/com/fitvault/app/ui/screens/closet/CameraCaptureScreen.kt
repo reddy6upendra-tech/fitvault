@@ -216,6 +216,22 @@ fun CameraCaptureScreen(
                 factory = { previewView },
                 modifier = Modifier.fillMaxSize()
             )
+            if (mode == "closet" || mode == "garment") {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(10.dp)
+                        .background(BrutalColors.Cream.copy(alpha = 0.90f), RoundedCornerShape(20.dp))
+                        .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        "Bright even light • Plain surface • Lay garment flat",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BrutalColors.Black
+                    )
+                }
+            }
             if (errorMessage != null) {
                 Box(
                     modifier = Modifier

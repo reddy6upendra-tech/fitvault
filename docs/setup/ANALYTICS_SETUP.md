@@ -8,15 +8,21 @@ FitVault uses a hybrid zero-cost telemetry setup that stays privacy-first (**no 
 | Unique Users & Daily Active Users (DAU) | Google Sheet (`UniqueInstalls` & `DailyActive`) + Firebase | $0 |
 | **App Uninstalls (`app_remove`) & Retention** | Firebase Console (`Events` -> `app_remove`) | $0 (Spark Plan) |
 | Real User Ratings & Feedback (App + Web) | Google Sheet (`Feedback` tab) | $0 |
+| **Instant Phone Push Alerts** | Telegram Bot (`app_install`, `feedback`, downloads) | $0 |
+| **PIN-Protected Admin Dashboard** | `docs/admin.html` + `ADMIN_PIN` Script Property | $0 |
 
 ---
 
-## Part 1: 2-Minute Google Sheet Setup (Downloads, DAU & User Feedback)
+## Part 1: 2-Minute Google Sheet, Telegram & Admin PIN Setup
 
-1. Open [sheets.new](https://sheets.new) and rename the sheet to **`FitVault Metrics`**.
+1. Open [sheets.new](https://sheets.new) and rename the sheet to **`Attire Metrics`**.
 2. Go to **Extensions → Apps Script**.
-3. Replace the default code with the entire contents of [`google-apps-script.js`](./google-apps-script.js) and press **Ctrl + S** to save.
-4. Click **Deploy → New deployment**:
+3. Replace the default code with [`google-apps-script.js`](./google-apps-script.js) and press **Ctrl + S** to save.
+4. Go to **Project Settings (gear icon) → Script Properties → Add script property** and add:
+   - `TELEGRAM_BOT_TOKEN`: Token from `@BotFather` (`/newbot`) on Telegram
+   - `TELEGRAM_CHAT_ID`: Your numeric Telegram ID from `@userinfobot`
+   - `ADMIN_PIN`: Your private PIN (e.g. `482910`) used to unlock `docs/admin.html`
+5. Click **Deploy → New deployment** (or **Manage deployments → Edit → New version**):
    - Click the gear icon next to *Select type* → choose **Web app**.
    - **Execute as:** `Me`
    - **Who has access:** `Anyone`

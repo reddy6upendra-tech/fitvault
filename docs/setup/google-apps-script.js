@@ -1,18 +1,20 @@
 /**
- * FitVault Free Metrics & Feedback Collector (Google Apps Script)
+ * Attire Free Metrics, Telegram Alerts & PIN Admin API (Google Apps Script)
  * 100% Free ($0/month) backend for:
  *   - Website APK Download Counter
  *   - Unique App Installs, Daily Active Users (DAU), & Event counts
  *   - Website + In-App Real User Feedback & Ratings
+ *   - Instant Telegram Bot Push Notifications (Install / Feedback / Download milestones)
+ *   - PIN-Protected Admin JSON Endpoint (?action=adminStats&pin=...)
  *
  * SETUP:
- *   1. Go to https://sheets.new -> create a blank Google Sheet named "FitVault Metrics"
- *   2. Click Extensions -> Apps Script
- *   3. Paste this entire file and click Save
- *   4. Click Deploy -> New deployment -> Web app
- *      - Execute as: Me
- *      - Who has access: Anyone
- *   5. Copy the Web App URL ending in /exec
+ *   1. Go to https://sheets.new -> create/open your "Attire Metrics" sheet
+ *   2. Click Extensions -> Apps Script -> paste this file & Save
+ *   3. Project Settings -> Script Properties -> add:
+ *        TELEGRAM_BOT_TOKEN = <from @BotFather>
+ *        TELEGRAM_CHAT_ID   = <from @userinfobot>
+ *        ADMIN_PIN          = <your private admin PIN, e.g. 482910>
+ *   4. Click Deploy -> Manage deployments -> Edit -> New version -> Deploy
  */
 
 function doGet(e) {
@@ -21,6 +23,7 @@ function doGet(e) {
   var installs = ensureSheet_(ss, "UniqueInstalls", ["InstallId", "FirstSeen", "LastSeen", "AppVersion", "Device"]);
   var dau = ensureSheet_(ss, "DailyActive", ["DateKey_InstallId", "DateKey", "InstallId", "AppVersion"]);
   var feedback = ensureSheet_(ss, "Feedback", ["Timestamp", "Source", "Rating", "Category", "Message", "Contact", "AppVersion", "Device", "InstallId"]);
+  var eventsSheet = ensureSheet_(ss, "Events", ["Timestamp", "Event", "AppVersion", "DateKey", "InstallId", "ExtraJson"]);
 
   var downloads = Number(getMetric_(summary, "downloads") || 0);
   var todayKey = Utilities.formatDate(new Date(), "UTC", "yyyy-MM-dd");
@@ -62,6 +65,52 @@ function doGet(e) {
 
   syncOverviewTab_(ss, payload, fbRows);
 
+  var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+  if (action === "adminStats") {
+    var expectedPin = String(PropertiesService.getScriptProperties().getProperty("ADMIN_PIN") || "").trim();
+    var suppliedPin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : "";
+    if (!expectedPin || suppliedPin !== expectedPin) {
+      return jsonOk_({ ok: false, error: expectedPin ? "Invalid PIN" : "ADMIN_PIN not configured in Script Properties" });
+    }
+    var instRows = installs.getDataRange().getValues();
+    var recentInstalls = [];
+    for (var j = instRows.length - 1; j >= Math.max(1, instRows.length - 25); j--) {
+      recentInstalls.push({
+        installId: String(instRows[j][0] || "").slice(0, 8),
+        firstSeen: String(instRows[j][1] || ""),
+        lastSeen: String(instRows[j][2] || ""),
+        appVersion: String(instRows[j][3] || ""),
+        device: String(instRows[j][4] || "")
+      });
+    }
+    var recentFeedback = [];
+    for (var k = fbRows.length - 1; k >= Math.max(1, fbRows.length - 30); k--) {
+      recentFeedback.push({
+        timestamp: String(fbRows[k][0] || ""),
+        source: String(fbRows[k][1] || ""),
+        rating: Number(fbRows[k][2] || 5),
+        category: String(fbRows[k][3] || ""),
+        message: String(fbRows[k][4] || ""),
+        contact: String(fbRows[k][5] || ""),
+        appVersion: String(fbRows[k][6] || ""),
+        device: String(fbRows[k][7] || "")
+      });
+    }
+    var evRows = eventsSheet.getDataRange().getValues();
+    var recentEvents = [];
+    for (var m = evRows.length - 1; m >= Math.max(1, evRows.length - 25); m--) {
+      recentEvents.push({
+        timestamp: String(evRows[m][0] || ""),
+        event: String(evRows[m][1] || ""),
+        appVersion: String(evRows[m][2] || ""),
+        dateKey: String(evRows[m][3] || "")
+      });
+    }
+    payload.recentInstalls = recentInstalls;
+    payload.recentFeedback = recentFeedback;
+    payload.recentEvents = recentEvents;
+  }
+
   return ContentService
     .createTextOutput(JSON.stringify(payload))
     .setMimeType(ContentService.MimeType.JSON);
@@ -81,23 +130,35 @@ function doPost(e) {
     var next = Number(getMetric_(summary, "downloads") || 0) + 1;
     setMetric_(summary, "downloads", next);
     refreshOverview_(ss);
+    if (next <= 25 || next % 10 === 0) {
+      notifyTelegram_("⬇️ Attire APK Download #" + next + "\nTotal Downloads: " + next);
+    }
     return jsonOk_({ ok: true, downloads: next });
   }
 
   if (type === "feedback") {
     var feedback = ensureSheet_(ss, "Feedback", ["Timestamp", "Source", "Rating", "Category", "Message", "Contact", "AppVersion", "Device", "InstallId"]);
+    var fbRating = Number(body.rating || 5);
+    var fbMsg = String(body.message || "");
+    var fbDev = String(body.deviceModel || "");
+    var fbSrc = String(body.source || "web");
     feedback.appendRow([
       nowIso,
-      String(body.source || "web"),
-      Number(body.rating || 5),
+      fbSrc,
+      fbRating,
       String(body.category || "General"),
-      String(body.message || ""),
+      fbMsg,
       String(body.contact || ""),
       String(body.appVersion || "web"),
-      String(body.deviceModel || ""),
+      fbDev,
       String(body.installId || "")
     ]);
     refreshOverview_(ss);
+    notifyTelegram_(
+      "⭐ Attire Feedback (" + fbRating + "/5)\n" +
+      "\"" + fbMsg + "\"\n" +
+      "Source: " + fbSrc + (fbDev ? " | " + fbDev : "")
+    );
     return jsonOk_({ ok: true, saved: "feedback" });
   }
 
@@ -110,7 +171,15 @@ function doPost(e) {
 
   if (installId) {
     var installs = ensureSheet_(ss, "UniqueInstalls", ["InstallId", "FirstSeen", "LastSeen", "AppVersion", "Device"]);
-    upsertInstall_(installs, installId, nowIso, appVersion, device);
+    var isNewInstall = upsertInstall_(installs, installId, nowIso, appVersion, device);
+    if (isNewInstall || eventName === "app_install") {
+      var totalInstalls = Math.max(0, installs.getLastRow() - 1);
+      notifyTelegram_(
+        "📲 New Attire User Installed!\n" +
+        "Total Unique Users: " + totalInstalls + "\n" +
+        "Device: " + (device || "Android") + " (" + (appVersion || "unknown") + ")"
+      );
+    }
 
     if (eventName === "daily_active" || eventName === "app_install") {
       var dau = ensureSheet_(ss, "DailyActive", ["DateKey_InstallId", "DateKey", "InstallId", "AppVersion"]);
@@ -233,10 +302,26 @@ function upsertInstall_(sheet, installId, nowIso, version, device) {
   for (var i = 1; i < vals.length; i++) {
     if (String(vals[i][0]) === installId) {
       sheet.getRange(i + 1, 3, 1, 3).setValues([[nowIso, version, device]]);
-      return;
+      return false;
     }
   }
   sheet.appendRow([installId, nowIso, nowIso, version, device]);
+  return true;
+}
+
+function notifyTelegram_(text) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var token = String(props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+    var chatId = String(props.getProperty("TELEGRAM_CHAT_ID") || "").trim();
+    if (!token || !chatId) return;
+    UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({ chat_id: chatId, text: text }),
+      muteHttpExceptions: true
+    });
+  } catch (err) {}
 }
 
 function jsonOk_(obj) {

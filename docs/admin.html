@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attire Admin Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .admin-wrap { max-width: 960px; margin: 40px auto; padding: 0 20px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0; }
+    .kpi-card { background: var(--card); border: 1px solid var(--hairline); border-radius: 14px; padding: 16px; }
+    .kpi-num { font-family: "Cormorant Garamond", serif; font-size: 2rem; font-weight: 700; color: var(--ink); }
+    .kpi-lbl { font-size: 0.78rem; color: var(--taupe); text-transform: uppercase; letter-spacing: 0.08em; }
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .admin-table th, .admin-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--hairline); }
+    .admin-table th { font-size: 0.75rem; color: var(--taupe); text-transform: uppercase; letter-spacing: 0.06em; }
+    .pin-card { max-width: 420px; margin: 80px auto; }
+    .pin-input { width: 100%; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 10px; font-size: 1rem; margin: 10px 0; background: #fff; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a href="index.html" class="brand"><span>ATTIRE ADMIN</span></a>
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Public Site</a>
+        <button id="logout-btn" class="btn btn-outline" style="display:none; padding: 6px 12px; font-size: 0.8rem;">Lock</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-wrap">
+    <section id="pin-gate" class="card pin-card">
+      <span class="eyebrow">Founder Portal</span>
+      <h1 style="font-size: 1.8rem; margin: 8px 0;">Enter Admin PIN</h1>
+      <p style="font-size: 0.9rem; color: var(--taupe);">Validates against <code>ADMIN_PIN</code> in Google Apps Script Properties. Never stored on the server.</p>
+      <input id="pin-input" class="pin-input" type="password" placeholder="Enter your private PIN" autocomplete="off" />
+      <p id="pin-error" style="color: #b91c1c; font-size: 0.85rem; display:none; margin-bottom: 8px;"></p>
+      <button id="unlock-btn" class="btn" style="width: 100%;">Unlock Live Stats</button>
+    </section>
+
+    <section id="dashboard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <span class="eyebrow">Real-Time Telemetry</span>
+          <h1 style="font-size: 2rem; margin: 4px 0;">Attire Growth Dashboard</h1>
+        </div>
+        <button id="refresh-btn" class="btn btn-outline">Refresh Live</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-lbl">APK Downloads</div><div class="kpi-num" id="k-downloads">-</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Unique Installs</div><div class="kpi-num" id="k-users">-</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Daily Active</div><div class="kpi-num" id="k-dau">-</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Weekly Active</div><div class="kpi-num" id="k-wau">-</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Feedback Count</div><div class="kpi-num" id="k-fb">-</div></div>
+        <div class="kpi-card"><div class="kpi-lbl">Avg Rating</div><div class="kpi-num" id="k-rating">-</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom: 18px; overflow-x:auto;">
+        <h2 style="font-size: 1.25rem; margin-bottom: 10px;">Recent User Feedback</h2>
+        <table class="admin-table">
+          <thead><tr><th>Date</th><th>Rating</th><th>Message</th><th>Device / Source</th></tr></thead>
+          <tbody id="fb-body"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="overflow-x:auto;">
+        <h2 style="font-size: 1.25rem; margin-bottom: 10px;">Recent Unique Installs</h2>
+        <table class="admin-table">
+          <thead><tr><th>ID</th><th>First Seen</th><th>Last Active</th><th>Version</th><th>Device</th></tr></thead>
+          <tbody id="inst-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ENDPOINT = "https://script.google.com/macros/s/AKfycbzydw6LyW8-oEAqZhmrf1qCNcgXQ2xfxz9bXQ8MY6Buveg9r2uXUBVaKTY-4X3e3yvT/exec";
+    const gate = document.getElementById("pin-gate");
+    const dash = document.getElementById("dashboard");
+    const pinInput = document.getElementById("pin-input");
+    const pinErr = document.getElementById("pin-error");
+    const logoutBtn = document.getElementById("logout-btn");
+
+    async function loadStats(pin) {
+      pinErr.style.display = "none";
+      try {
+        const res = await fetch(ENDPOINT + "?action=adminStats&pin=" + encodeURIComponent(pin));
+        const data = await res.json();
+        if (!data.ok) {
+          pinErr.textContent = data.error || "Invalid PIN";
+          pinErr.style.display = "block";
+          return;
+        }
+        sessionStorage.setItem("attire_admin_pin", pin);
+        gate.style.display = "none";
+        dash.style.display = "block";
+        logoutBtn.style.display = "inline-flex";
+
+        document.getElementById("k-downloads").textContent = data.downloads ?? 0;
+        document.getElementById("k-users").textContent = data.uniqueUsers ?? 0;
+        document.getElementById("k-dau").textContent = data.dailyActiveUsers ?? 0;
+        document.getElementById("k-wau").textContent = data.weeklyActiveUsers ?? 0;
+        document.getElementById("k-fb").textContent = data.feedbackCount ?? 0;
+        document.getElementById("k-rating").textContent = (data.avgRating ?? 5.0) + " ★";
+
+        const fbBody = document.getElementById("fb-body");
+        fbBody.innerHTML = (data.recentFeedback || []).map(r => `
+          <tr>
+            <td>${String(r.timestamp || "").slice(0, 10)}</td>
+            <td>${r.rating} ★</td>
+            <td>${escapeHtml(r.message)}</td>
+            <td>${escapeHtml(r.device || r.source)} (${escapeHtml(r.appVersion)})</td>
+          </tr>
+        `).join("") || '<tr><td colspan="4">No feedback yet</td></tr>';
+
+        const instBody = document.getElementById("inst-body");
+        instBody.innerHTML = (data.recentInstalls || []).map(r => `
+          <tr>
+            <td><code>${escapeHtml(r.installId)}</code></td>
+            <td>${String(r.firstSeen || "").slice(0, 10)}</td>
+            <td>${String(r.lastSeen || "").slice(0, 16).replace("T", " ")}</td>
+            <td>${escapeHtml(r.appVersion)}</td>
+            <td>${escapeHtml(r.device)}</td>
+          </tr>
+        `).join("") || '<tr><td colspan="5">No installs recorded yet</td></tr>';
+      } catch (e) {
+        pinErr.textContent = "Network error loading dashboard.";
+        pinErr.style.display = "block";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+    }
+
+    document.getElementById("unlock-btn").addEventListener("click", () => {
+      const p = pinInput.value.trim();
+      if (p) loadStats(p);
+    });
+    pinInput.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("unlock-btn").click(); });
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      const p = sessionStorage.getItem("attire_admin_pin");
+      if (p) loadStats(p);
+    });
+    logoutBtn.addEventListener("click", () => {
+      sessionStorage.removeItem("attire_admin_pin");
+      dash.style.display = "none";
+      logoutBtn.style.display = "none";
+      gate.style.display = "block";
+      pinInput.value = "";
+    });
+
+    const saved = sessionStorage.getItem("attire_admin_pin");
+    if (saved) loadStats(saved);
+  </script>
+</body>
+</html>
