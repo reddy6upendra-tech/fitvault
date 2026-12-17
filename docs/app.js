@@ -1,6 +1,6 @@
 (function () {
-  const APK_URL = "downloads/Attire-v1.4.0.apk";
-  const APK_FILENAME = "Attire-v1.4.0.apk";
+  const APK_URL = "downloads/Crinkle-v1.6.0.apk";
+  const APK_FILENAME = "Crinkle-v1.6.0.apk";
   const TELEMETRY_ENDPOINT = "https://script.google.com/macros/s/AKfycbzydw6LyW8-oEAqZhmrf1qCNcgXQ2xfxz9bXQ8MY6Buveg9r2uXUBVaKTY-4X3e3yvT/exec";
 
   const downloadButtons = document.querySelectorAll("[data-download-apk]");

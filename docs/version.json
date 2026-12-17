@@ -1,15 +1,15 @@
 {
-  "appName": "Attire",
-  "versionCode": 6,
-  "versionName": "1.4.0",
-  "apkFile": "downloads/Attire-v1.4.0.apk",
-  "apkUrl": "https://reddy6upendra-tech.github.io/fitvault/downloads/Attire-v1.4.0.apk",
-  "sizeBytes": 47222139,
-  "sizeMb": 45.03,
-  "sha256": "97298b42cc4d9fabad95403d7c3e25275f7f573e92c58662e7010a945ebb5955",
+  "appName": "Crinkle",
+  "versionCode": 8,
+  "versionName": "1.6.0",
+  "apkFile": "downloads/Crinkle-v1.6.0.apk",
+  "apkUrl": "https://reddy6upendra-tech.github.io/fitvault/downloads/Crinkle-v1.6.0.apk",
+  "sizeBytes": 47287835,
+  "sizeMb": 45.1,
+  "sha256": "376bc647a202f0afd021d660dc7c28436cdcbad762793d8eab3202d3049fcf63",
   "releaseNotes": [
-    "Upgraded ML v4 on-device clothing recognition & rotation",
-    "Structured Flat-Lay outfit cards & clear photo upload tips",
-    "Editorial share cards with invite link & gentle check-ins"
+    "Added Crinkle Pro (Weekly Planner, Unlimited Saved Looks, Closet Gap Calculator, Trip Capsule, Wear Insights & .zip Backup)",
+    "Dodo Payments dual pricing (INR & USD) with automatic crinkle://unlock activation",
+    "Light Editorial & Dark Luxury themes + Mix & Match Rails + Horizontal Closet Racks"
   ]
 }

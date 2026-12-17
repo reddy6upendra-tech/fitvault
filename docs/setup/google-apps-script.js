@@ -24,6 +24,7 @@ function doGet(e) {
   var dau = ensureSheet_(ss, "DailyActive", ["DateKey_InstallId", "DateKey", "InstallId", "AppVersion"]);
   var feedback = ensureSheet_(ss, "Feedback", ["Timestamp", "Source", "Rating", "Category", "Message", "Contact", "AppVersion", "Device", "InstallId"]);
   var eventsSheet = ensureSheet_(ss, "Events", ["Timestamp", "Event", "AppVersion", "DateKey", "InstallId", "ExtraJson"]);
+  var proSheet = ensureSheet_(ss, "ProLicenses", ["Code", "Uid", "Email", "Plan", "Currency", "Amount", "PaymentId", "Status", "CreatedAt", "ExpiresAtMs"]);
 
   var downloads = Number(getMetric_(summary, "downloads") || 0);
   var todayKey = Utilities.formatDate(new Date(), "UTC", "yyyy-MM-dd");
@@ -66,6 +67,21 @@ function doGet(e) {
   syncOverviewTab_(ss, payload, fbRows);
 
   var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+  if (action === "checkPro") {
+    var qUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
+    return jsonOk_(findProByUid_(proSheet, qUid));
+  }
+  if (action === "verifyCode") {
+    var qCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
+    return jsonOk_(findProByCode_(proSheet, qCode));
+  }
+  if (action === "verifyDodo") {
+    var payId = (e && e.parameter && e.parameter.payment_id) ? String(e.parameter.payment_id).trim() : "";
+    var dUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
+    var dPlan = (e && e.parameter && e.parameter.plan) ? String(e.parameter.plan).trim() : "yearly";
+    var dCurr = (e && e.parameter && e.parameter.currency) ? String(e.parameter.currency).trim() : "USD";
+    return jsonOk_(verifyDodoAndIssuePro_(proSheet, payId, dUid, dPlan, dCurr));
+  }
   if (action === "adminStats") {
     var expectedPin = String(PropertiesService.getScriptProperties().getProperty("ADMIN_PIN") || "").trim();
     var suppliedPin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : "";
@@ -109,6 +125,7 @@ function doGet(e) {
     payload.recentInstalls = recentInstalls;
     payload.recentFeedback = recentFeedback;
     payload.recentEvents = recentEvents;
+    payload.proUsers = Math.max(0, proSheet.getLastRow() - 1);
   }
 
   return ContentService
@@ -310,7 +327,27 @@ function upsertInstall_(sheet, installId, nowIso, version, device) {
 }
 
 function testTelegramAlert() {
-  notifyTelegram_("✅ Attire Telegram alerts connected successfully!");
+  var props = PropertiesService.getScriptProperties();
+  var token = String(props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  var chatId = String(props.getProperty("TELEGRAM_CHAT_ID") || "").trim();
+  Logger.log("Token present: " + (token.length > 0) + " (len=" + token.length + ")");
+  Logger.log("ChatId present: " + (chatId.length > 0) + " (value=" + chatId + ")");
+  if (!token || !chatId) {
+    throw new Error("Missing Script Properties! Add exact keys TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Project Settings -> Script Properties.");
+  }
+  var resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ chat_id: chatId, text: "✅ Attire Telegram alerts connected successfully!" }),
+    muteHttpExceptions: true
+  });
+  var code = resp.getResponseCode();
+  var body = resp.getContentText();
+  Logger.log("Telegram HTTP " + code + ": " + body);
+  if (code !== 200) {
+    throw new Error("Telegram API error (" + code + "): " + body);
+  }
+  return body;
 }
 
 function notifyTelegram_(text) {
@@ -326,6 +363,70 @@ function notifyTelegram_(text) {
       muteHttpExceptions: true
     });
   } catch (err) {}
+}
+
+function findProByUid_(sheet, uid) {
+  if (!uid) return { ok: true, isPro: false };
+  var vals = sheet.getDataRange().getValues();
+  for (var i = vals.length - 1; i >= 1; i--) {
+    if (String(vals[i][1]) === uid && String(vals[i][7]) === "ACTIVE") {
+      var exp = Number(vals[i][9] || 0);
+      if (exp === 0 || Date.now() < exp) {
+        return { ok: true, isPro: true, code: String(vals[i][0]), plan: String(vals[i][3]), expiresAtMs: exp };
+      }
+    }
+  }
+  return { ok: true, isPro: false };
+}
+
+function findProByCode_(sheet, code) {
+  if (!code) return { ok: true, isPro: false, error: "Empty code" };
+  var vals = sheet.getDataRange().getValues();
+  for (var i = vals.length - 1; i >= 1; i--) {
+    if (String(vals[i][0]).toUpperCase() === code && String(vals[i][7]) === "ACTIVE") {
+      var exp = Number(vals[i][9] || 0);
+      if (exp === 0 || Date.now() < exp) {
+        return { ok: true, isPro: true, code: code, plan: String(vals[i][3]), expiresAtMs: exp };
+      }
+      return { ok: true, isPro: false, error: "License expired" };
+    }
+  }
+  return { ok: true, isPro: false, error: "Invalid or unused activation code" };
+}
+
+function verifyDodoAndIssuePro_(sheet, paymentId, uid, plan, currency) {
+  if (!paymentId) return { ok: false, isPro: false, error: "Missing payment_id" };
+  var vals = sheet.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][6]) === paymentId) {
+      return { ok: true, isPro: true, code: String(vals[i][0]), plan: String(vals[i][3]), expiresAtMs: Number(vals[i][9] || 0) };
+    }
+  }
+  var apiKey = String(PropertiesService.getScriptProperties().getProperty("DODO_API_KEY") || "").trim();
+  if (!apiKey) return { ok: false, isPro: false, error: "DODO_API_KEY not configured in Script Properties" };
+  var isTest = apiKey.indexOf("test") !== -1;
+  var baseUrl = isTest ? "https://test.dodopayments.com/payments/" : "https://live.dodopayments.com/payments/";
+  var resp = UrlFetchApp.fetch(baseUrl + encodeURIComponent(paymentId), {
+    method: "get",
+    headers: { "Authorization": "Bearer " + apiKey },
+    muteHttpExceptions: true
+  });
+  if (resp.getResponseCode() !== 200) {
+    return { ok: false, isPro: false, error: "Dodo API returned HTTP " + resp.getResponseCode() };
+  }
+  var p = JSON.parse(resp.getContentText() || "{}");
+  if (String(p.status || "").toLowerCase() !== "succeeded") {
+    return { ok: false, isPro: false, error: "Payment status: " + (p.status || "pending") };
+  }
+  var prefix = plan === "monthly" ? "M" : (plan === "lifetime" ? "L" : "Y");
+  var rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+  var code = "CRK-" + prefix + "-" + (uid.slice(0, 4).toUpperCase() || "USER") + "-" + rand;
+  var expMs = plan === "monthly" ? (Date.now() + 31 * 86400000) : (plan === "yearly" ? (Date.now() + 366 * 86400000) : 0);
+  var email = (p.customer && p.customer.email) ? String(p.customer.email) : "";
+  var amt = p.total_amount || "";
+  sheet.appendRow([code, uid, email, plan, currency, amt, paymentId, "ACTIVE", new Date().toISOString(), expMs]);
+  notifyTelegram_("💳 New Crinkle Pro!\nPlan: " + plan + " (" + currency + " " + amt + ")\nEmail: " + (email || "N/A") + "\nCode: " + code);
+  return { ok: true, isPro: true, code: code, plan: plan, expiresAtMs: expMs };
 }
 
 function jsonOk_(obj) {

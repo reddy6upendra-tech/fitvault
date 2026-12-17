@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crinkle Pro — Dodo Payments Checkout</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .pro-wrap { max-width: 720px; margin: 40px auto; padding: 0 20px; }
+    .plan-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--card); cursor: pointer; margin-bottom: 10px; }
+    .plan-row.selected { border: 2px solid var(--ink); background: var(--sage); }
+    .curr-toggle { display: inline-flex; gap: 8px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a href="index.html" class="brand"><span>CRINKLE PRO</span></a>
+      <a href="index.html" class="nav-link">Back to Home</a>
+    </div>
+  </header>
+
+  <main class="pro-wrap">
+    <div id="checkout-view" class="card">
+      <span class="pill champagne">Offline Pro • Zero Account Needed</span>
+      <h1 style="font-size: 2rem; margin: 10px 0 6px;">Unlock Crinkle Pro</h1>
+      <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Unlimited Saved Looks, Closet Gap Calculator, Trip Capsule, Wear Insights &amp; .zip Backup.</p>
+
+      <div class="curr-toggle">
+        <button id="btn-inr" class="btn sm white" type="button">🇮🇳 India (INR ₹)</button>
+        <button id="btn-usd" class="btn sm white" type="button">🌍 Global (USD $)</button>
+      </div>
+
+      <div id="plans-list"></div>
+
+      <button id="pay-dodo-btn" class="btn" style="width:100%; margin-top: 10px;">
+        Pay Securely via Dodo Payments →
+      </button>
+      <p id="config-note" style="font-size: 0.82rem; color: var(--taupe); margin-top: 10px;"></p>
+    </div>
+
+    <div id="verify-view" class="card" style="display:none; text-align:center;">
+      <span class="pill sage">Payment Verification</span>
+      <h2 id="verify-title" style="font-size: 1.8rem; margin: 12px 0 8px;">Verifying Your Dodo Payment...</h2>
+      <p id="verify-sub" style="color: var(--taupe); margin-bottom: 14px;">Please wait 2 seconds while we activate your Crinkle Pro license.</p>
+      <div id="code-box" class="checksum-box" style="display:none;"></div>
+      <a id="open-app-btn" class="btn sage" style="display:none; margin-top: 12px;">Open Crinkle &amp; Unlock Automatically →</a>
+    </div>
+  </main>
+
+  <script>
+    // Replace these Dodo Payment Link URLs from your Dodo Payments Dashboard -> Products -> Payment Links:
+    const DODO_LINKS = {
+      INR: {
+        monthly: "https://checkout.dodopayments.com/buy/REPLACE_INR_MONTHLY",
+        yearly: "https://checkout.dodopayments.com/buy/REPLACE_INR_YEARLY",
+        lifetime: "https://checkout.dodopayments.com/buy/REPLACE_INR_LIFETIME"
+      },
+      USD: {
+        monthly: "https://checkout.dodopayments.com/buy/REPLACE_USD_MONTHLY",
+        yearly: "https://checkout.dodopayments.com/buy/REPLACE_USD_YEARLY",
+        lifetime: "https://checkout.dodopayments.com/buy/REPLACE_USD_LIFETIME"
+      }
+    };
+
+    const ENDPOINT = "https://script.google.com/macros/s/AKfycbzydw6LyW8-oEAqZhmrf1qCNcgXQ2xfxz9bXQ8MY6Buveg9r2uXUBVaKTY-4X3e3yvT/exec";
+    const params = new URLSearchParams(window.location.search);
+    const uid = params.get("uid") || localStorage.getItem("crinkle_uid") || ("web_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("crinkle_uid", uid);
+
+    let currency = (params.get("currency") || (Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Kolkata" ? "INR" : "USD")).toUpperCase();
+    if (currency !== "INR") currency = "USD";
+    let selectedPlan = params.get("plan") || "yearly";
+
+    const PRICING = {
+      INR: [
+        { key: "monthly", label: "Monthly", price: "₹49 / month" },
+        { key: "yearly", label: "Yearly • Best Value", price: "₹299 / year" },
+        { key: "lifetime", label: "Lifetime • Early Bird", price: "₹599 once" }
+      ],
+      USD: [
+        { key: "monthly", label: "Monthly", price: "$2.99 / month" },
+        { key: "yearly", label: "Yearly • Best Value", price: "$14.99 / year" },
+        { key: "lifetime", label: "Lifetime • Launch Offer", price: "$29.99 once" }
+      ]
+    };
+
+    function renderPlans() {
+      document.getElementById("btn-inr").className = "btn sm " + (currency === "INR" ? "sage" : "white");
+      document.getElementById("btn-usd").className = "btn sm " + (currency === "USD" ? "sage" : "white");
+      const list = document.getElementById("plans-list");
+      list.innerHTML = PRICING[currency].map(p => `
+        <div class="plan-row ${selectedPlan === p.key ? "selected" : ""}" onclick="window.__pickPlan('${p.key}')">
+          <strong>${p.label}</strong>
+          <span><strong>${p.price}</strong></span>
+        </div>
+      `).join("");
+    }
+    window.__pickPlan = (k) => { selectedPlan = k; renderPlans(); };
+    document.getElementById("btn-inr").onclick = () => { currency = "INR"; renderPlans(); };
+    document.getElementById("btn-usd").onclick = () => { currency = "USD"; renderPlans(); };
+    renderPlans();
+
+    document.getElementById("pay-dodo-btn").onclick = () => {
+      const base = (DODO_LINKS[currency] && DODO_LINKS[currency][selectedPlan]) || "";
+      if (!base || base.includes("REPLACE_")) {
+        document.getElementById("config-note").textContent =
+          "Setup note: Add your Dodo Payments product links in docs/pro.html (DODO_LINKS) to go live.";
+        return;
+      }
+      const sep = base.includes("?") ? "&" : "?";
+      const returnUrl = encodeURIComponent(window.location.origin + window.location.pathname + "?uid=" + encodeURIComponent(uid) + "&plan=" + encodeURIComponent(selectedPlan) + "&currency=" + currency);
+      window.location.href = `${base}${sep}metadata_uid=${encodeURIComponent(uid)}&metadata_plan=${encodeURIComponent(selectedPlan)}&redirect_url=${returnUrl}`;
+    };
+
+    // Handle Dodo redirect back (?payment_id=... or ?dodo_payment_id=...)
+    const paymentId = params.get("payment_id") || params.get("dodo_payment_id") || "";
+    if (paymentId) {
+      document.getElementById("checkout-view").style.display = "none";
+      document.getElementById("verify-view").style.display = "block";
+      fetch(`${ENDPOINT}?action=verifyDodo&payment_id=${encodeURIComponent(paymentId)}&uid=${encodeURIComponent(uid)}&plan=${encodeURIComponent(selectedPlan)}&currency=${currency}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.isPro && data.code) {
+            document.getElementById("verify-title").textContent = "Crinkle Pro Activated ✓";
+            document.getElementById("verify-sub").textContent = "Your Pro license is active. Returning to Crinkle automatically...";
+            const box = document.getElementById("code-box");
+            box.textContent = data.code;
+            box.style.display = "block";
+            const deepLink = `crinkle://unlock?code=${encodeURIComponent(data.code)}&plan=${encodeURIComponent(data.plan || selectedPlan)}&exp=${data.expiresAtMs || 0}`;
+            const btn = document.getElementById("open-app-btn");
+            btn.href = deepLink;
+            btn.style.display = "inline-flex";
+            localStorage.setItem("crinkle_pro_code", data.code);
+            setTimeout(() => { window.location.href = deepLink; }, 800);
+          } else {
+            document.getElementById("verify-title").textContent = "Verification Pending";
+            document.getElementById("verify-sub").textContent = data.error || "Please wait a moment and refresh this page.";
+          }
+        })
+        .catch(() => {
+          document.getElementById("verify-sub").textContent = "Network error verifying payment. Your payment ID: " + paymentId;
+        });
+    }
+  </script>
+</body>
+</html>

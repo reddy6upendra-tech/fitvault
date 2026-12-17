@@ -1,0 +1,242 @@
+:root {
+  --bg: #FAF7F2;
+  --card: #FFFFFF;
+  --card-alt: #F2ECE1;
+  --ink: #181512;
+  --muted: #6B6257;
+  --hairline: #DAD1C3;
+  --sage: #DDE5D7;
+  --champagne: #EDE2CE;
+  --coral: #EED3C8;
+}
+
+body.dark {
+  --bg: #111010;
+  --card: #1D1B1A;
+  --card-alt: #262321;
+  --ink: #F5EFE6;
+  --muted: #AFA598;
+  --hairline: #8C7756;
+  --sage: #2B3B2E;
+  --champagne: #352D24;
+  --coral: #3C2926;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.45;
+  padding-bottom: 84px;
+  min-height: 100vh;
+}
+
+h1, h2, h3, .serif { font-family: "Cormorant Garamond", Georgia, serif; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg);
+  border-bottom: 1px solid var(--hairline);
+  padding: 14px 16px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.topbar-title { font-size: 1.55rem; font-weight: 700; letter-spacing: 0.04em; }
+.topbar-sub { font-size: 0.78rem; color: var(--muted); }
+
+.container { max-width: 640px; margin: 0 auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pill.active { background: var(--champagne); border-color: var(--ink); }
+.pill.sage { background: var(--sage); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--sage);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.btn.champagne { background: var(--champagne); }
+.btn.white { background: var(--card); }
+.btn.coral { background: var(--coral); }
+.btn.full { width: 100%; }
+
+.chips-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.chips-row::-webkit-scrollbar { display: none; }
+
+/* Mix & Match Rails */
+.rail-wrap { display: flex; flex-direction: column; gap: 6px; }
+.rail-head { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); font-weight: 700; letter-spacing: 0.06em; }
+.rail-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 4px 18%;
+  scrollbar-width: none;
+}
+.rail-track::-webkit-scrollbar { display: none; }
+.rail-item {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  background: var(--card);
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  padding: 10px;
+  text-align: center;
+}
+.rail-img-box {
+  background: #FFFFFF;
+  border-radius: 10px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.rail-img-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* Horizontal Closet Racks */
+.rack-section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+.rack-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+.rack-row::-webkit-scrollbar { display: none; }
+.rack-card {
+  flex: 0 0 156px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 8px;
+}
+.rack-thumb {
+  height: 124px;
+  background: #FFFFFF;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 6px;
+  position: relative;
+}
+.rack-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* Lookbook Magazine Spread */
+.spread-card {
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.spread-body { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; }
+.swatch-col { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.swatch-dot { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--ink); }
+.spread-canvas {
+  position: relative;
+  height: 220px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.spread-tile {
+  position: absolute;
+  background: #FFFFFF;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.spread-tile img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* Bottom Nav */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  background: var(--card);
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 10px;
+  gap: 6px;
+  z-index: 40;
+}
+.nav-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nav-tab.active { background: var(--champagne); color: var(--ink); }
+
+.install-banner {
+  background: var(--champagne);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
