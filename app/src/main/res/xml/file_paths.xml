@@ -7,4 +7,5 @@
     <files-path name="hairstyles" path="hairstyles/" />
     <cache-path name="camera_temp" path="camera_temp/" />
     <cache-path name="share_cards" path="share_cards/" />
+    <cache-path name="backups" path="backups/" />
 </paths>

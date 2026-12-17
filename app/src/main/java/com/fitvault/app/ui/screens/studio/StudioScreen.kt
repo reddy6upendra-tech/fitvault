@@ -59,12 +59,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitvault.app.BuildConfig
+import com.fitvault.app.data.pro.ProManager
 import com.fitvault.app.ui.components.BrutalButton
 import com.fitvault.app.ui.components.BrutalCard
 import com.fitvault.app.ui.components.BrutalStatusBadge
 import com.fitvault.app.ui.components.BrutalTagChip
 import com.fitvault.app.ui.components.BrutalTextField
 import com.fitvault.app.ui.components.BrutalTopBar
+import com.fitvault.app.ui.components.CrinkleProSheet
 import com.fitvault.app.ui.theme.BrutalColors
 import java.util.Locale
 
@@ -72,14 +74,20 @@ import java.util.Locale
 @Composable
 fun StudioScreen(
     profileViewModel: ProfileViewModel,
+    proManager: ProManager,
     onOpenProfile: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    onOpenShop: () -> Unit,
+    onOpenPacking: () -> Unit
 ) {
     val context = LocalContext.current
     val profile by profileViewModel.profile.collectAsStateWithLifecycle()
     val state by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val proState by proManager.proState.collectAsStateWithLifecycle()
     var showFeedbackSheet by remember { mutableStateOf(false) }
+    var showProSheet by remember { mutableStateOf(false) }
+    var proHighlight by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -96,6 +104,65 @@ fun StudioScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item {
+                val proBadge = if (proState.isPro) {
+                    "ACTIVE • ${proState.plan.uppercase().ifBlank { "PRO" }}"
+                } else {
+                    "UPGRADE"
+                }
+                StudioHubCard(
+                    title = if (proState.isPro) "Crinkle Pro Active" else "Unlock Crinkle Pro",
+                    subtitle = if (proState.isPro) {
+                        "Weekly Planner, Unlimited Saved Looks, Closet Gap Calculator, Trip Capsule, Insights & .zip Backup unlocked."
+                    } else {
+                        "Weekly Outfit Planner, Closet Gap Calculator, Trip Capsule, Wear Insights & .zip Backup (100% offline)."
+                    },
+                    badgeText = proBadge,
+                    accentColor = if (proState.isPro) BrutalColors.Lime else BrutalColors.Yellow,
+                    icon = Icons.Default.Star,
+                    onClick = {
+                        proHighlight = null
+                        showProSheet = true
+                    }
+                )
+            }
+
+            item {
+                StudioHubCard(
+                    title = "Closet Gap & Missing Pieces ★",
+                    subtitle = "Spot missing essentials that unlock new outfits from clothes you already own.",
+                    badgeText = if (proState.isPro) "PRO UNLOCKED" else "PRO",
+                    accentColor = BrutalColors.Coral,
+                    icon = Icons.Default.Star,
+                    onClick = {
+                        if (proState.isPro) {
+                            onOpenShop()
+                        } else {
+                            proHighlight = "Upgrade to Crinkle Pro to unlock the full Closet Gap & Missing-Piece Calculator!"
+                            showProSheet = true
+                        }
+                    }
+                )
+            }
+
+            item {
+                StudioHubCard(
+                    title = "Trip & Packing Capsule ★",
+                    subtitle = "Pick days & weather to pack the smallest mix-and-match capsule from your closet.",
+                    badgeText = if (proState.isPro) "PRO UNLOCKED" else "PRO",
+                    accentColor = BrutalColors.Lilac,
+                    icon = Icons.Default.Star,
+                    onClick = {
+                        if (proState.isPro) {
+                            onOpenPacking()
+                        } else {
+                            proHighlight = "Upgrade to Crinkle Pro to unlock the offline Trip & Packing Capsule builder!"
+                            showProSheet = true
+                        }
+                    }
+                )
+            }
+
             item {
                 val badgeList = listOfNotNull(
                     profile.seasonalPalette.takeIf { it.isNotBlank() }?.uppercase(),
@@ -152,7 +219,7 @@ fun StudioScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("ATTIRE v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+                            Text("CRINKLE v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
                             Text(
                                 "100% Offline Core • Photos never leave your phone",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -170,6 +237,14 @@ fun StudioScreen(
                 }
             }
         }
+    }
+
+    if (showProSheet) {
+        CrinkleProSheet(
+            proManager = proManager,
+            featureHighlight = proHighlight,
+            onDismiss = { showProSheet = false }
+        )
     }
 
     if (showFeedbackSheet) {
@@ -201,7 +276,7 @@ fun StudioScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "RATE ATTIRE",
+                    text = "RATE CRINKLE",
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -223,15 +298,15 @@ fun StudioScreen(
                                 containerColor = BrutalColors.White,
                                 onClick = {
                                     val shareBody = buildString {
-                                        appendLine("Attire v${BuildConfig.VERSION_NAME} Feedback ($rating/5 stars)")
+                                        appendLine("Crinkle v${BuildConfig.VERSION_NAME} Feedback ($rating/5 stars)")
                                         if (msg.isNotBlank()) appendLine("Note: ${msg.trim()}")
                                     }
                                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "Attire v${BuildConfig.VERSION_NAME} Feedback ($rating★)")
+                                        putExtra(Intent.EXTRA_SUBJECT, "Crinkle v${BuildConfig.VERSION_NAME} Feedback ($rating★)")
                                         putExtra(Intent.EXTRA_TEXT, shareBody)
                                     }
-                                    context.startActivity(Intent.createChooser(sendIntent, "Send Attire Feedback"))
+                                    context.startActivity(Intent.createChooser(sendIntent, "Send Crinkle Feedback"))
                                 }
                             )
                         }

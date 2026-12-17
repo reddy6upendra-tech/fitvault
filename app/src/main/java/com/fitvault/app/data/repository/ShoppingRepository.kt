@@ -6,6 +6,7 @@ import com.fitvault.app.data.local.db.ShoppingRecommendationEntity
 import com.fitvault.app.data.local.db.UserProfileDao
 import com.fitvault.app.data.local.db.UserProfileEntity
 import com.fitvault.app.data.remote.gemini.GeminiClient
+import com.fitvault.app.domain.engine.OfflineGapEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -40,10 +41,9 @@ class ShoppingRepository(
     private val shoppingDao: ShoppingDao,
     private val clothingItemDao: ClothingItemDao,
     private val userProfileDao: UserProfileDao,
-    private val geminiClient: GeminiClient
+    private val geminiClient: GeminiClient,
+    private val offlineGapEngine: OfflineGapEngine = OfflineGapEngine()
 ) {
-    private val json = Json { encodeDefaults = true }
-
     fun observeRecommendations(): Flow<List<ShoppingRecommendationEntity>> = shoppingDao.observeAll()
 
     suspend fun analyzeWardrobeGaps(
@@ -52,64 +52,12 @@ class ShoppingRepository(
     ): List<ShoppingRecommendationEntity> {
         val profile = userProfileDao.getProfile() ?: UserProfileEntity()
         val items = clothingItemDao.getAll()
-        val validIds = items.map { it.id }.toSet()
-
-        val profileJson = json.encodeToString(
-            ProfileSummaryPayload(
-                styleGender = profile.styleGender,
-                skinUndertone = profile.skinUndertone.ifBlank { "Neutral" },
-                skinDepthAndContrast = profile.skinDepthAndContrast.ifBlank { "Medium" },
-                bodyShapeAndProportions = profile.bodyShapeAndProportions.ifBlank { "Balanced" },
-                bestColors = profile.bestColors,
-                colorsToAvoid = profile.colorsToAvoid,
-                flatteringSilhouettes = profile.flatteringSilhouettes,
-                aiStyleSummary = profile.aiStyleSummary
-            )
-        )
-        val closetJson = json.encodeToString(
-            items.map {
-                ClosetSummaryItem(
-                    id = it.id,
-                    name = it.name,
-                    category = it.category,
-                    subCategory = it.subCategory,
-                    primaryColor = it.primaryColor,
-                    fit = it.fit,
-                    formality = it.formality,
-                    fabricWeight = it.fabricWeight
-                )
-            }
-        )
-        val budgetText = "${profile.currencySymbol}${profile.budgetMin} - ${profile.currencySymbol}${profile.budgetMax}"
-
-        val response = geminiClient.analyzeWardrobeGaps(
-            profileJson = profileJson,
-            closetInventoryJson = closetJson,
-            aesthetics = profile.targetAesthetics,
-            budgetText = budgetText,
+        val entities = offlineGapEngine.analyzeGaps(
+            profile = profile,
+            items = items,
             occasion = occasion,
             focusMode = focusMode
         )
-
-        val now = System.currentTimeMillis()
-        val entities = response.recommendations
-            .sortedByDescending { it.unlocksNewOutfitsCount }
-            .map { dto ->
-                ShoppingRecommendationEntity(
-                    id = UUID.randomUUID().toString(),
-                    itemTitle = dto.itemTitle,
-                    category = dto.category,
-                    colorAndFitAdvice = dto.colorAndFitAdvice,
-                    whyItFitsUser = dto.whyItFitsUser,
-                    unlocksNewOutfitsCount = dto.unlocksNewOutfitsCount.coerceAtLeast(1),
-                    pairsWithItemIds = dto.pairsWithItemIds.filter { validIds.contains(it) }.distinct(),
-                    estimatedPriceRange = dto.estimatedPriceRange,
-                    searchQuery = dto.searchQuery.ifBlank { dto.itemTitle },
-                    isPurchased = false,
-                    createdAt = now
-                )
-            }
-
         shoppingDao.clearUnpurchased()
         shoppingDao.upsertAll(entities)
         return entities

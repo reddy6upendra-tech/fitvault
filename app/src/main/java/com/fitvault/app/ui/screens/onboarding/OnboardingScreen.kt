@@ -55,7 +55,7 @@ import com.fitvault.app.ui.components.BrutalTopBar
 import com.fitvault.app.ui.theme.BrutalColors
 import java.io.File
 
-private val SIMPLE_ONBOARDING_NOTE = "Attire analyzes your portraits and clothes directly on your phone. Your photos never leave your device."
+private val SIMPLE_ONBOARDING_NOTE = "Crinkle analyzes your portraits and clothes directly on your phone. Your photos never leave your device."
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,7 +81,7 @@ fun OnboardingScreen(
             .background(BrutalColors.Cream)
     ) {
         BrutalTopBar(
-            title = "ATTIRE",
+            title = "CRINKLE",
             subtitle = "Offline Editorial Lookbook • Zero Login Needed",
             actions = {
                 BrutalButton(
@@ -303,7 +303,7 @@ fun OnboardingScreen(
                             Text("NO EVALUATION YET", style = MaterialTheme.typography.titleMedium)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                "Go back to Step 2 and add 1–3 photos, or enter Attire now and scan later from Studio → My Profile.",
+                                "Go back to Step 2 and add 1–3 photos, or enter Crinkle now and scan later from Studio → My Profile.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -393,7 +393,7 @@ fun OnboardingScreen(
                     }
 
                     BrutalButton(
-                        text = "Enter Attire",
+                        text = "Enter Crinkle",
                         containerColor = BrutalColors.Lime,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { viewModel.completeOnboarding(onFinished) }

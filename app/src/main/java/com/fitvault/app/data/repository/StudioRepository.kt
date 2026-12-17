@@ -13,6 +13,7 @@ import com.fitvault.app.data.local.db.UserProfileEntity
 import com.fitvault.app.data.local.storage.ImageStorageManager
 import com.fitvault.app.data.remote.gemini.GeminiClient
 import com.fitvault.app.data.remote.weather.WeatherRepository
+import com.fitvault.app.domain.engine.OfflineTripPackingEngine
 import com.fitvault.app.domain.model.HairstyleSuggestion
 import com.fitvault.app.domain.model.TripBuySuggestion
 import com.fitvault.app.domain.model.TripDayPlan
@@ -51,7 +52,8 @@ class StudioRepository(
     private val userProfileDao: UserProfileDao,
     private val weatherRepository: WeatherRepository,
     private val imageStorage: ImageStorageManager,
-    private val geminiClient: GeminiClient
+    private val geminiClient: GeminiClient,
+    private val offlineTripPackingEngine: OfflineTripPackingEngine = OfflineTripPackingEngine()
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -123,75 +125,13 @@ class StudioRepository(
             ?: "Mild travel weather (pack versatile layers)"
 
         val profile = userProfileDao.getProfile() ?: UserProfileEntity()
-        val profileJson = json.encodeToString(
-            StudioProfilePayload(
-                skinUndertone = profile.skinUndertone.ifBlank { "Neutral" },
-                skinDepthAndContrast = profile.skinDepthAndContrast.ifBlank { "Medium" },
-                bodyShapeAndProportions = profile.bodyShapeAndProportions.ifBlank { "Balanced" },
-                bestColors = profile.bestColors,
-                colorsToAvoid = profile.colorsToAvoid,
-                flatteringSilhouettes = profile.flatteringSilhouettes
-            )
-        )
-        val closetJson = json.encodeToString(
-            items.map {
-                StudioClosetItem(
-                    id = it.id,
-                    name = it.name,
-                    category = it.category,
-                    primaryColor = it.primaryColor,
-                    fabricWeight = it.fabricWeight,
-                    formality = it.formality,
-                    fit = it.fit
-                )
-            }
-        )
-
-        val budgetText = "${profile.currencySymbol}${profile.budgetMin} - ${profile.currencySymbol}${profile.budgetMax}"
-        val response = geminiClient.planTripPacking(
-            destination = cleanDest,
-            days = safeDays,
-            weatherSummary = weatherSummary,
-            occasions = occasions.ifEmpty { listOf("Sightseeing", "Casual Dinner") },
-            budgetText = budgetText,
-            profileJson = profileJson,
-            closetInventoryJson = closetJson
-        )
-
-        val validIds = items.map { it.id }.toSet()
-        val packedIds = response.packingItemIds.filter { validIds.contains(it) }.distinct()
-        val schedule = response.daySchedule.map { day ->
-            TripDayPlan(
-                dayNumber = day.dayNumber,
-                occasion = day.occasion,
-                outfitTitle = day.outfitTitle,
-                itemIds = day.itemIds.filter { validIds.contains(it) }.distinct(),
-                stylingTip = day.stylingTip
-            )
-        }
-        val buySuggestions = response.buySuggestions.map { s ->
-            TripBuySuggestion(
-                itemTitle = s.itemTitle,
-                category = s.category,
-                whyNeededForWeather = s.whyNeededForWeather,
-                colorAndFitAdvice = s.colorAndFitAdvice,
-                estimatedPriceRange = s.estimatedPriceRange,
-                searchQuery = s.searchQuery.ifBlank { s.itemTitle }
-            )
-        }
-        val finalPackedIds = (packedIds + schedule.flatMap { it.itemIds }).distinct()
-
-        val plan = PackingPlanEntity(
-            id = UUID.randomUUID().toString(),
+        val plan = offlineTripPackingEngine.buildPackingPlan(
             destination = cleanDest,
             days = safeDays,
             weatherSummary = weatherSummary,
             occasions = occasions,
-            packingItemIds = finalPackedIds,
-            checkedItemIds = emptyList(),
-            dayScheduleJson = json.encodeToString(schedule),
-            packingTips = response.packingTips,
-            buySuggestionsJson = json.encodeToString(buySuggestions)
+            items = items,
+            profile = profile
         )
         packingPlanDao.upsert(plan)
         return plan

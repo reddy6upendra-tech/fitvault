@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +65,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -70,6 +74,7 @@ import coil3.compose.AsyncImage
 import com.fitvault.app.AppConfig
 import com.fitvault.app.data.local.db.ClothingItemEntity
 import com.fitvault.app.data.local.db.OutfitEntity
+import com.fitvault.app.data.pro.ProManager
 import com.fitvault.app.ui.components.BrutalButton
 import com.fitvault.app.ui.components.BrutalCard
 import com.fitvault.app.ui.components.BrutalEmptyState
@@ -78,6 +83,7 @@ import com.fitvault.app.ui.components.BrutalSectionHeader
 import com.fitvault.app.ui.components.BrutalStatusBadge
 import com.fitvault.app.ui.components.BrutalTagChip
 import com.fitvault.app.ui.components.BrutalTopBar
+import com.fitvault.app.ui.components.CrinkleProSheet
 import com.fitvault.app.ui.components.OutfitFlatLayCollage
 import com.fitvault.app.ui.components.TryOnHandoffBottomSheet
 import com.fitvault.app.ui.theme.BrutalColors
@@ -93,6 +99,7 @@ private data class SwapTarget(
 @Composable
 fun FitScreen(
     viewModel: FitViewModel,
+    proManager: ProManager,
     highlightedOutfitId: String?,
     onGoToCloset: () -> Unit,
     onGoToLog: () -> Unit,
@@ -102,7 +109,9 @@ fun FitScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val data by viewModel.dataSnapshot.collectAsStateWithLifecycle()
+    val proState by proManager.proState.collectAsStateWithLifecycle()
     val viewModeMap = remember { mutableStateMapOf<String, Boolean>() } // true = tryOn, false = flatLay
+    var showProSheet by remember { mutableStateOf(false) }
 
     var tryOnHandoffOutfit by remember { mutableStateOf<OutfitEntity?>(null) }
     var swapTarget by remember { mutableStateOf<SwapTarget?>(null) }
@@ -182,7 +191,7 @@ fun FitScreen(
                 item {
                     BrutalEmptyState(
                         title = "Your Closet Needs Clothes",
-                        body = "Add at least 3 pieces (top, bottom, shoes) using Bulk Gallery Import or Camera. Attire cuts backgrounds and sorts everything offline on your phone.",
+                        body = "Add at least 3 pieces (top, bottom, shoes) using Bulk Gallery Import or Camera. Crinkle cuts backgrounds and sorts everything offline on your phone.",
                         actionText = "Upload Clothes",
                         onAction = onGoToCloset,
                         accentColor = BrutalColors.Yellow
@@ -206,7 +215,7 @@ fun FitScreen(
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("LOVE YOUR LOOK?", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Share your flat-lay card with a friend & invite them to Attire.",
+                                    "Share your flat-lay card with a friend & invite them to Crinkle.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = BrutalColors.MutedText
                                 )
@@ -236,7 +245,7 @@ fun FitScreen(
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("QUICK 5-SECOND CHECK-IN", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Enjoying Attire? Tell us how we can make your closet smarter.",
+                                    "Enjoying Crinkle? Tell us how we can make your closet smarter.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = BrutalColors.MutedText
                                 )
@@ -247,7 +256,7 @@ fun FitScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         BrutalButton(
-                            text = "Rate Attire (5★)",
+                            text = "Rate Crinkle (5★)",
                             icon = Icons.Default.Star,
                             compact = true,
                             containerColor = BrutalColors.Lime,
@@ -296,56 +305,208 @@ fun FitScreen(
                             )
                         )
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    if (state.isGeneratingOutfits) {
-                        BrutalLoadingCard(
-                            title = "Shuffling Fresh Looks...",
-                            subtitle = "Matching your Style DNA & clean clothes",
-                            accentColor = BrutalColors.Lime
-                        )
-                    } else {
-                        BrutalButton(
-                            text = if (orderedOutfits.isEmpty()) "Generate Outfits" else "Shuffle New Outfits",
-                            icon = Icons.Default.AutoAwesome,
-                            containerColor = BrutalColors.Lime,
-                            enabled = data.cleanCount >= 2,
+            // Interactive Mix & Match Rails
+            item {
+                val activePool = remember(data.allItems) {
+                    data.allItems.filter { it.availabilityStatus == "CLEAN" }
+                }
+                val topRail = remember(activePool) {
+                    activePool.filter { it.category in listOf("TOP", "ETHNIC", "FULL_BODY", "OUTERWEAR") }
+                }
+                val bottomRail = remember(activePool) {
+                    activePool.filter { it.category == "BOTTOM" }
+                }
+                val footRail = remember(activePool) {
+                    activePool.filter { it.category == "FOOTWEAR" }
+                }
+
+                if (topRail.isNotEmpty() || bottomRail.isNotEmpty() || footRail.isNotEmpty()) {
+                    val topPager = rememberPagerState(pageCount = { topRail.size.coerceAtLeast(1) })
+                    val bottomPager = rememberPagerState(pageCount = { bottomRail.size.coerceAtLeast(1) })
+                    val footPager = rememberPagerState(pageCount = { footRail.size.coerceAtLeast(1) })
+
+                    // Sync rails whenever Shuffle / Generate produces a new Style DNA outfit
+                    val leadOutfit = orderedOutfits.firstOrNull()
+                    LaunchedEffect(leadOutfit?.id, topRail.size, bottomRail.size, footRail.size) {
+                        if (leadOutfit != null) {
+                            val ids = leadOutfit.itemIds
+                            val tIdx = topRail.indexOfFirst { it.id in ids }
+                            val bIdx = bottomRail.indexOfFirst { it.id in ids }
+                            val fIdx = footRail.indexOfFirst { it.id in ids }
+                            if (tIdx >= 0) topPager.animateScrollToPage(tIdx)
+                            if (bIdx >= 0) bottomPager.animateScrollToPage(bIdx)
+                            if (fIdx >= 0) footPager.animateScrollToPage(fIdx)
+                        }
+                    }
+
+                    val selectedTop = topRail.getOrNull(topPager.currentPage)
+                    val selectedBottom = if (selectedTop?.category == "FULL_BODY") null else bottomRail.getOrNull(bottomPager.currentPage)
+                    val selectedFoot = footRail.getOrNull(footPager.currentPage)
+                    val currentCombo = listOfNotNull(selectedTop, selectedBottom, selectedFoot)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BrutalSectionHeader(title = "Mix & Match Rails")
+
+                        @Composable
+                        fun GarmentRail(
+                            label: String,
+                            railItems: List<ClothingItemEntity>,
+                            pagerState: androidx.compose.foundation.pager.PagerState
+                        ) {
+                            if (railItems.isEmpty()) return
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$label  •  ${pagerState.currentPage + 1} / ${railItems.size}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BrutalColors.MutedText
+                                    )
+                                    Text(
+                                        text = "< SWIPE >",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BrutalColors.MutedText
+                                    )
+                                }
+                                HorizontalPager(
+                                    state = pagerState,
+                                    contentPadding = PaddingValues(horizontal = 52.dp),
+                                    pageSpacing = 12.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { page ->
+                                    val piece = railItems[page]
+                                    val isCurrent = page == pagerState.currentPage
+                                    val imgPath = listOf(piece.cutoutImagePath, piece.originalImagePath)
+                                        .firstOrNull { File(it).exists() }
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(if (isCurrent) BrutalColors.White else BrutalColors.SoftGrey)
+                                            .border(
+                                                width = if (isCurrent) 1.5.dp else 1.dp,
+                                                color = if (isCurrent) BrutalColors.Black else BrutalColors.Hairline,
+                                                shape = RoundedCornerShape(16.dp)
+                                            )
+                                            .padding(10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(140.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(androidx.compose.ui.graphics.Color.White),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (imgPath != null) {
+                                                AsyncImage(
+                                                    model = File(imgPath),
+                                                    contentDescription = piece.name,
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(6.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = piece.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        GarmentRail("TOPS RAIL", topRail, topPager)
+                        if (selectedTop?.category != "FULL_BODY") {
+                            GarmentRail("BOTTOMS RAIL", bottomRail, bottomPager)
+                        }
+                        GarmentRail("FOOTWEAR RAIL", footRail, footPager)
+
+                        // Anchored Mix & Match Action Row
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = viewModel::generateOutfits
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BrutalButton(
+                                text = "Shuffle All",
+                                icon = Icons.Default.Shuffle,
+                                compact = true,
+                                containerColor = BrutalColors.Yellow,
+                                enabled = data.cleanCount >= 2 && !state.isGeneratingOutfits,
+                                modifier = Modifier.weight(1f),
+                                onClick = viewModel::generateOutfits
+                            )
+                            BrutalButton(
+                                text = "Wear Today",
+                                icon = Icons.Default.CheckCircle,
+                                compact = true,
+                                containerColor = BrutalColors.Lime,
+                                enabled = currentCombo.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    viewModel.wearCustomOutfitToday(currentCombo, state.selectedOccasion, onGoToLog)
+                                }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BrutalButton(
+                                text = "Share Lookbook",
+                                icon = Icons.Default.Share,
+                                compact = true,
+                                containerColor = BrutalColors.White,
+                                enabled = currentCombo.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    viewModel.shareCustomOutfitCard(context, currentCombo, state.selectedOccasion)
+                                }
+                            )
+                            BrutalButton(
+                                text = "Try On Me",
+                                icon = Icons.Default.AutoAwesome,
+                                compact = true,
+                                containerColor = BrutalColors.Coral,
+                                enabled = currentCombo.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    tryOnHandoffOutfit = OutfitEntity(
+                                        id = "mix_${System.currentTimeMillis()}",
+                                        title = currentCombo.take(2).joinToString(" & ") { it.primaryColor }.ifBlank { "Crinkle Mix" },
+                                        occasion = state.selectedOccasion,
+                                        itemIds = currentCombo.map { it.id },
+                                        stylingNotes = "Mixed & matched on Crinkle",
+                                        bodyAndSkinMatchReason = currentCombo.joinToString(" · ") { it.name },
+                                        createdAt = System.currentTimeMillis()
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
-
-            if (orderedOutfits.isNotEmpty()) {
-                item {
-                    BrutalSectionHeader(title = "Styled Looks (${orderedOutfits.size})")
-                }
-
-                items(orderedOutfits, key = { it.id }) { outfit ->
-                    val outfitItems = outfit.itemIds.mapNotNull { data.itemsById[it] }
-                    val hasTryOn = !outfit.tryOnImagePath.isNullOrBlank() && File(outfit.tryOnImagePath!!).exists()
-                    val showTryOn = viewModeMap[outfit.id] ?: false
-                    OutfitCard(
-                        outfit = outfit,
-                        items = outfitItems,
-                        isHighlighted = outfit.id == highlightedOutfitId,
-                        isTryingOn = state.tryingOnOutfitIds.contains(outfit.id),
-                        hasTryOnImage = hasTryOn,
-                        showingTryOn = showTryOn && hasTryOn,
-                        onToggleViewMode = { useTryOn -> viewModeMap[outfit.id] = useTryOn },
-                        onSwapItemClick = { item -> swapTarget = SwapTarget(outfit, item) },
-                        onTryOnClick = { tryOnHandoffOutfit = outfit },
-                        onOpenFullscreenTryOn = {
-                            outfit.tryOnImagePath?.let(viewModel::openFullscreenTryOn)
-                        },
-                        onWearToday = { viewModel.wearToday(outfit, onGoToLog) },
-                        onTogglePin = { viewModel.togglePinOutfit(outfit) },
-                        onShareCard = { viewModel.shareOutfitCard(context, outfit, outfitItems) }
-                    )
-                }
-            }
         }
+    }
+
+    if (showProSheet) {
+        CrinkleProSheet(
+            proManager = proManager,
+            featureHighlight = "Free plan includes 3 saved looks. Upgrade to Crinkle Pro for unlimited saved looks & collections!",
+            onDismiss = { showProSheet = false }
+        )
     }
 
     if (showQuickFeedbackSheet) {
@@ -359,7 +520,7 @@ fun FitScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("RATE ATTIRE", style = MaterialTheme.typography.headlineSmall)
+                Text("RATE CRINKLE", style = MaterialTheme.typography.headlineSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (1..5).forEach { star ->
                         BrutalTagChip(

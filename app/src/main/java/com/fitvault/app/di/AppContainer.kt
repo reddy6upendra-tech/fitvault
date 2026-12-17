@@ -8,6 +8,7 @@ import com.fitvault.app.data.local.prefs.SecureApiKeyStore
 import com.fitvault.app.data.local.storage.ImageStorageManager
 import com.fitvault.app.data.ml.OnDeviceVisionAnalyzer
 import com.fitvault.app.data.ml.SubjectSegmentationHelper
+import com.fitvault.app.data.pro.ProManager
 import com.fitvault.app.data.remote.gemini.GeminiApiService
 import com.fitvault.app.data.remote.gemini.GeminiClient
 import com.fitvault.app.data.remote.gemini.GeminiJsonParser
@@ -165,6 +166,10 @@ class AppContainer(context: Context) {
 
     val appUpdateChecker: AppUpdateChecker by lazy {
         AppUpdateChecker(appContext, okHttpClient)
+    }
+
+    val proManager: ProManager by lazy {
+        ProManager(appContext, okHttpClient) { analyticsManager.installId }
     }
 
     suspend fun pruneStorageAndCaches() {

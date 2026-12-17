@@ -23,10 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -162,8 +161,7 @@ fun ClosetScreen(
                 )
             }
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+            LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 14.dp,
@@ -171,11 +169,10 @@ fun ClosetScreen(
                     top = 12.dp,
                     bottom = 16.dp
                 ),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (progress.isRunning) {
-                    item(span = { GridItemSpan(2) }) {
+                    item {
                         val frac = if (progress.totalCount > 0) {
                             progress.completedCount.toFloat() / progress.totalCount.toFloat()
                         } else null
@@ -189,7 +186,7 @@ fun ClosetScreen(
                 }
 
                 if (progress.errors.isNotEmpty()) {
-                    item(span = { GridItemSpan(2) }) {
+                    item {
                         BrutalCard(containerColor = BrutalColors.Yellow) {
                             Text("IMPORT NOTES", style = MaterialTheme.typography.titleSmall)
                             progress.errors.forEach { msg ->
@@ -200,7 +197,7 @@ fun ClosetScreen(
                 }
 
                 if (filter.error != null) {
-                    item(span = { GridItemSpan(2) }) {
+                    item {
                         BrutalCard(containerColor = BrutalColors.Coral) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -220,7 +217,7 @@ fun ClosetScreen(
                 }
 
                 // Search & Filters
-                item(span = { GridItemSpan(2) }) {
+                item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BrutalTextField(
                             value = filter.searchQuery,
@@ -277,17 +274,17 @@ fun ClosetScreen(
                 }
 
                 if (allItems.isEmpty() && !progress.isRunning) {
-                    item(span = { GridItemSpan(2) }) {
+                    item {
                         BrutalEmptyState(
                             title = "Digitize Your Wardrobe",
-                            body = "Select up to 20 garment photos at once or snap live with Camera. Attire cuts out backgrounds locally and auto-tags every detail.",
+                            body = "Select up to 20 garment photos at once or snap live with Camera. Crinkle cuts out backgrounds locally and auto-tags every detail.",
                             actionText = "+ Add Clothes",
                             onAction = { showAddSheet = true },
                             accentColor = BrutalColors.Yellow
                         )
                     }
                 } else if (filteredItems.isEmpty() && !progress.isRunning) {
-                    item(span = { GridItemSpan(2) }) {
+                    item {
                         BrutalEmptyState(
                             title = "No Matches Found",
                             body = "Try clearing your search or category/status filters.",
@@ -302,22 +299,69 @@ fun ClosetScreen(
                         )
                     }
                 } else {
-                    items(filteredItems, key = { it.id }) { item ->
-                        val isSelected = item.id in selectedIds
-                        ClosetGridCard(
-                            item = item,
-                            selectionMode = selectionMode,
-                            isSelected = isSelected,
-                            onClick = {
-                                if (selectionMode) {
-                                    selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
-                                } else {
-                                    onItemClick(item.id)
+                    val rackDefs = listOf(
+                        "TOP" to "SHIRTS & TOPS",
+                        "BOTTOM" to "BOTTOMS & DENIM",
+                        "OUTERWEAR" to "OUTERWEAR & LAYERS",
+                        "FOOTWEAR" to "FOOTWEAR",
+                        "FULL_BODY" to "DRESSES & ONE-PIECES",
+                        "ETHNIC" to "ETHNIC WEAR",
+                        "ACCESSORY" to "ACCESSORIES"
+                    )
+                    val grouped = filteredItems.groupBy { it.category }
+                    rackDefs.forEach { (catKey, rackTitle) ->
+                        val rackItems = grouped[catKey].orEmpty()
+                        if (rackItems.isNotEmpty()) {
+                            item(key = "rack_$catKey") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "$rackTitle (${rackItems.size})",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = "Scroll →",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = BrutalColors.MutedText
+                                        )
+                                    }
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        items(rackItems, key = { it.id }) { item ->
+                                            val isSelected = item.id in selectedIds
+                                            Box(modifier = Modifier.width(178.dp)) {
+                                                ClosetGridCard(
+                                                    item = item,
+                                                    selectionMode = selectionMode,
+                                                    isSelected = isSelected,
+                                                    onClick = {
+                                                        if (selectionMode) {
+                                                            selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
+                                                        } else {
+                                                            onItemClick(item.id)
+                                                        }
+                                                    },
+                                                    onToggleLaundry = { viewModel.toggleLaundry(item) },
+                                                    onQuickSetCategory = { newCat -> viewModel.quickSetCategory(item, newCat) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp)
+                                            .height(1.dp)
+                                            .background(BrutalColors.Hairline)
+                                    )
                                 }
-                            },
-                            onToggleLaundry = { viewModel.toggleLaundry(item) },
-                            onQuickSetCategory = { newCat -> viewModel.quickSetCategory(item, newCat) }
-                        )
+                            }
+                        }
                     }
                 }
             }

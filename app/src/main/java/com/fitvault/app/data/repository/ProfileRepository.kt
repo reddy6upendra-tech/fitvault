@@ -9,6 +9,8 @@ import com.fitvault.app.data.local.storage.ImageStorageManager
 import com.fitvault.app.data.ml.OnDeviceVisionAnalyzer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ProfileRepository(
     private val userProfileDao: UserProfileDao,
@@ -16,6 +18,8 @@ class ProfileRepository(
     private val imageStorage: ImageStorageManager,
     private val visionAnalyzer: OnDeviceVisionAnalyzer
 ) {
+    private val profileMutex = Mutex()
+
     fun observeProfile(): Flow<UserProfileEntity> =
         userProfileDao.observeProfile().map { it ?: UserProfileEntity() }
 
@@ -41,7 +45,7 @@ class ProfileRepository(
         }
     }
 
-    suspend fun addReferencePhotos(uris: List<Uri>): UserProfileEntity {
+    suspend fun addReferencePhotos(uris: List<Uri>): UserProfileEntity = profileMutex.withLock {
         val current = getOrCreateProfile()
         val updatedPaths = current.fullBodyImagePaths.toMutableList()
         for (uri in uris) {
@@ -51,20 +55,20 @@ class ProfileRepository(
         }
         val updated = current.copy(fullBodyImagePaths = updatedPaths)
         userProfileDao.upsert(updated)
-        return updated
+        updated
     }
 
-    suspend fun removeReferencePhoto(path: String): UserProfileEntity {
+    suspend fun removeReferencePhoto(path: String): UserProfileEntity = profileMutex.withLock {
         val current = getOrCreateProfile()
         imageStorage.deleteFileQuietly(path)
         val updated = current.copy(
             fullBodyImagePaths = current.fullBodyImagePaths.filterNot { it == path }
         )
         userProfileDao.upsert(updated)
-        return updated
+        updated
     }
 
-    suspend fun analyzeAndSaveProfile(proportionHint: String? = null): UserProfileEntity {
+    suspend fun analyzeAndSaveProfile(proportionHint: String? = null): UserProfileEntity = profileMutex.withLock {
         val current = getOrCreateProfile()
         require(current.fullBodyImagePaths.isNotEmpty()) {
             "Please add 1–3 photos before evaluating your Style DNA."
@@ -93,10 +97,10 @@ class ProfileRepository(
             onboardingCompleted = current.onboardingCompleted
         )
         userProfileDao.upsert(updated)
-        return updated
+        updated
     }
 
-    suspend fun updateProfileDetails(transform: (UserProfileEntity) -> UserProfileEntity) {
+    suspend fun updateProfileDetails(transform: (UserProfileEntity) -> UserProfileEntity) = profileMutex.withLock {
         val current = getOrCreateProfile()
         userProfileDao.upsert(transform(current))
     }
@@ -105,7 +109,7 @@ class ProfileRepository(
         cooldownRuleDao.upsert(CooldownRuleEntity(category, days.coerceIn(0, 60)))
     }
 
-    suspend fun markOnboardingCompleted() {
+    suspend fun markOnboardingCompleted() = profileMutex.withLock {
         val current = getOrCreateProfile()
         userProfileDao.upsert(current.copy(onboardingCompleted = true))
     }

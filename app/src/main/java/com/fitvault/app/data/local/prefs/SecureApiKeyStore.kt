@@ -33,6 +33,19 @@ class SecureApiKeyStore(context: Context) {
     private val _customKeyFlow = MutableStateFlow(readCustomKey())
     val customKeyFlow: StateFlow<String> = _customKeyFlow.asStateFlow()
 
+    private val _themeModeFlow = MutableStateFlow(readThemeMode())
+    val themeModeFlow: StateFlow<String> = _themeModeFlow.asStateFlow()
+
+    private fun readThemeMode(): String {
+        return prefs.getString(KEY_THEME_MODE, "light")?.trim().orEmpty().ifBlank { "light" }
+    }
+
+    fun setThemeMode(mode: String) {
+        val clean = mode.trim().lowercase().takeIf { it in setOf("light", "dark", "system") } ?: "light"
+        prefs.edit().putString(KEY_THEME_MODE, clean).apply()
+        _themeModeFlow.value = clean
+    }
+
     private fun readCustomKey(): String {
         return prefs.getString(KEY_CUSTOM_GEMINI, "")?.trim().orEmpty()
     }
@@ -62,5 +75,6 @@ class SecureApiKeyStore(context: Context) {
     companion object {
         private const val PREFS_FILE_NAME = "fitvault_secure_prefs"
         private const val KEY_CUSTOM_GEMINI = "custom_gemini_api_key"
+        private const val KEY_THEME_MODE = "crinkle_theme_mode"
     }
 }

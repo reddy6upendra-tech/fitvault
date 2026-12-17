@@ -34,7 +34,8 @@ class FitVaultApp : Application(), SingletonImageLoader.Factory {
                     context = this@FitVaultApp,
                     enabled = true,
                     hour = profile.notificationHour,
-                    minute = profile.notificationMinute
+                    minute = profile.notificationMinute,
+                    replaceExisting = false
                 )
             }
         }

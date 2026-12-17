@@ -92,12 +92,13 @@ class ClosetRepository(
                         availabilityStatus = "CLEAN"
                     )
                 } else {
+                    val fallbackCat = normalizeEnum(categoryHint.orEmpty(), AppConfig.CLOTHING_CATEGORIES, "TOP")
                     ClothingItemEntity(
                         id = itemId,
                         originalImagePath = segmented.originalPath,
                         cutoutImagePath = segmented.cutoutPath,
                         name = "New Garment (Tap to Edit)",
-                        category = "TOP",
+                        category = fallbackCat,
                         subCategory = "Casual",
                         primaryColor = "Unknown",
                         secondaryColors = emptyList(),
@@ -143,8 +144,10 @@ class ClosetRepository(
             "FULL_BODY" -> "Full Outfit"
             else -> item.subCategory
         }
-        val patPrefix = if (item.pattern.equals("Solid", ignoreCase = true) || item.pattern.isBlank()) "" else "${item.pattern} "
-        val refreshedName = "${item.primaryColor} $patPrefix$newSub".replace(Regex("\\s+"), " ").trim()
+        val refreshedName = item.name.ifBlank {
+            val patPrefix = if (item.pattern.equals("Solid", ignoreCase = true) || item.pattern.isBlank()) "" else "${item.pattern} "
+            "${item.primaryColor} $patPrefix$newSub".replace(Regex("\\s+"), " ").trim()
+        }
         clothingItemDao.update(
             item.copy(
                 category = normCat,
@@ -156,6 +159,11 @@ class ClosetRepository(
 
     suspend fun updateItem(item: ClothingItemEntity) {
         clothingItemDao.update(item)
+    }
+
+    suspend fun upsertItems(items: List<ClothingItemEntity>) {
+        if (items.isEmpty()) return
+        clothingItemDao.upsertAll(items)
     }
 
     suspend fun reanalyzeItemWithAi(item: ClothingItemEntity): ClothingItemEntity {
@@ -263,7 +271,9 @@ class ClosetRepository(
 
     suspend fun deleteItem(item: ClothingItemEntity) {
         imageStorage.deleteFileQuietly(item.originalImagePath)
-        imageStorage.deleteFileQuietly(item.cutoutImagePath)
+        if (item.cutoutImagePath != item.originalImagePath) {
+            imageStorage.deleteFileQuietly(item.cutoutImagePath)
+        }
         clothingItemDao.deleteById(item.id)
     }
 

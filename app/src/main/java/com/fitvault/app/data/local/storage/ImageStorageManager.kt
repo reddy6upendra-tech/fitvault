@@ -199,9 +199,10 @@ class ImageStorageManager(context: Context) {
     }
 
     fun getStorageStats(): Pair<Long, Long> {
-        val cacheBytes = dirSizeBytes(appContext.cacheDir) + dirSizeBytes(tryOnCacheDir)
+        val cacheBytes = dirSizeBytes(appContext.cacheDir)
         val mediaBytes = dirSizeBytes(wardrobeDir) +
             dirSizeBytes(profileDir) +
+            dirSizeBytes(tryOnCacheDir) +
             dirSizeBytes(mirrorChecksDir) +
             dirSizeBytes(hairstylesDir)
         return cacheBytes to mediaBytes
@@ -214,7 +215,6 @@ class ImageStorageManager(context: Context) {
         appContext.codeCacheDir.listFiles()?.forEach { child ->
             runCatching { child.deleteRecursively() }
         }
-        tryOnCacheDir.listFiles()?.forEach { runCatching { it.delete() } }
         tempCameraDir.mkdirs()
         shareCardsDir.mkdirs()
     }

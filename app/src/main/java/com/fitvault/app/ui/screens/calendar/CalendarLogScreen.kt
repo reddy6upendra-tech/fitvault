@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.fitvault.app.AppConfig
 import com.fitvault.app.data.local.db.ClothingItemEntity
+import com.fitvault.app.data.pro.ProManager
 import com.fitvault.app.ui.components.BrutalButton
 import com.fitvault.app.ui.components.BrutalCard
 import com.fitvault.app.ui.components.BrutalSectionHeader
@@ -61,21 +62,31 @@ import com.fitvault.app.ui.components.BrutalStatusBadge
 import com.fitvault.app.ui.components.BrutalTagChip
 import com.fitvault.app.ui.components.BrutalTextField
 import com.fitvault.app.ui.components.BrutalTopBar
-import com.fitvault.app.ui.components.OutfitFlatLayCollage
+import com.fitvault.app.ui.components.CrinkleProSheet
+import com.fitvault.app.ui.components.LookbookMagazineSpreadCard
 import com.fitvault.app.ui.theme.BrutalColors
 import com.fitvault.app.util.DateUtils
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.TextStyle
 
 @Composable
 fun CalendarLogScreen(
-    viewModel: CalendarLogViewModel
+    viewModel: CalendarLogViewModel,
+    proManager: ProManager
 ) {
     val data by viewModel.data.collectAsStateWithLifecycle()
     val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
     val pendingLaundry by viewModel.pendingLaundryBanner.collectAsStateWithLifecycle()
+    val proState by proManager.proState.collectAsStateWithLifecycle()
+    val weeklyPlan by viewModel.weeklyPlan.collectAsStateWithLifecycle()
+    val isGeneratingWeek by viewModel.isGeneratingWeek.collectAsStateWithLifecycle()
     var showLogDialog by remember { mutableStateOf(false) }
+    var activeSubTab by remember { mutableStateOf("DAILY") } // DAILY, WEEKLY, INSIGHTS
+    var showProSheet by remember { mutableStateOf(false) }
+    var proHighlight by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -101,6 +112,177 @@ fun CalendarLogScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "DAILY" to "Daily Log",
+                        "WEEKLY" to "Weekly Plan ★",
+                        "INSIGHTS" to "Insights ★"
+                    ).forEach { (key, label) ->
+                        BrutalTagChip(
+                            label = label,
+                            selected = activeSubTab == key,
+                            selectedColor = BrutalColors.Yellow,
+                            onClick = { activeSubTab = key }
+                        )
+                    }
+                }
+            }
+
+            if (activeSubTab == "WEEKLY") {
+                item {
+                    val days = (0..6).map { offset ->
+                        val date = LocalDate.now().plusDays(offset.toLong())
+                        val dayName = date.dayOfWeek.getDisplayName(TextStyle.SHORT, java.util.Locale.getDefault()).uppercase()
+                        Triple(date.toEpochDay(), dayName, date)
+                    }
+                    val outfits = data.outfitsById.values.toList()
+                    val effectivePlan = if (weeklyPlan.isNotEmpty()) {
+                        weeklyPlan
+                    } else {
+                        days.mapIndexed { idx, (epochDay, dayName, date) ->
+                            com.fitvault.app.ui.screens.calendar.PlannedDayFit(
+                                epochDay = epochDay,
+                                dayLabel = dayName,
+                                dayOfMonth = date.dayOfMonth,
+                                monthValue = date.monthValue,
+                                outfit = outfits.getOrNull(idx % outfits.size.coerceAtLeast(1))
+                            )
+                        }
+                    }
+                    BrutalCard(containerColor = BrutalColors.White) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("WEEKLY OUTFIT PLANNER", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "7-day cooldown-aware rotation from your clean wardrobe.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrutalColors.MutedText
+                                )
+                            }
+                            BrutalStatusBadge(
+                                text = if (proState.isPro) "PRO" else "PREVIEW",
+                                backgroundColor = if (proState.isPro) BrutalColors.Lime else BrutalColors.Yellow
+                            )
+                        }
+                        if (proState.isPro) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            BrutalButton(
+                                text = if (isGeneratingWeek) "Generating Week..." else "Generate Fresh 7-Day Rotation",
+                                compact = true,
+                                enabled = !isGeneratingWeek,
+                                containerColor = BrutalColors.Lime,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { viewModel.generateWeeklyPlan() }
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val visibleDays = if (proState.isPro) effectivePlan else effectivePlan.take(2)
+                        visibleDays.forEach { dayFit ->
+                            val planned = dayFit.outfit
+                            val plannedNames = planned?.itemIds?.mapNotNull { data.itemsById[it]?.name }?.joinToString(" · ")
+                                ?: "Tap Generate Fresh 7-Day Rotation above"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(BrutalColors.Cream)
+                                    .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(10.dp))
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${dayFit.dayLabel} • ${dayFit.dayOfMonth}/${dayFit.monthValue}", style = MaterialTheme.typography.labelLarge)
+                                    Text(plannedNames, style = MaterialTheme.typography.bodySmall, color = BrutalColors.MutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (planned != null && proState.isPro) {
+                                    Box(modifier = Modifier.clickable { viewModel.logPlannedDay(dayFit) }) {
+                                        BrutalStatusBadge(
+                                            text = "LOG",
+                                            backgroundColor = BrutalColors.Lime
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (!proState.isPro) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            BrutalButton(
+                                text = "Unlock Full 7-Day Planner (Pro)",
+                                containerColor = BrutalColors.Lime,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    proHighlight = "Plan all 7 days ahead without repeating tops with Crinkle Pro!"
+                                    showProSheet = true
+                                }
+                            )
+                        }
+                    }
+                }
+            } else if (activeSubTab == "INSIGHTS") {
+                item {
+                    val total = data.allItems.size
+                    val clean = data.allItems.count { it.availabilityStatus == "CLEAN" }
+                    val topWorn = data.allItems.sortedByDescending { it.wearCount }.take(4)
+                    val unwornDeadweight = data.allItems.filter { it.wearCount == 0 }.take(5)
+                    BrutalCard(containerColor = BrutalColors.White) {
+                        Text("WEAR ANALYTICS & DEADWEIGHT", style = MaterialTheme.typography.titleMedium)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Closet Utilization: $clean/$total clean • ${data.allItems.sumOf { it.wearCount }} total wears logged",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = BrutalColors.MutedText
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        if (proState.isPro) {
+                            Text("MOST-WORN HEROES", style = MaterialTheme.typography.labelLarge)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            topWorn.forEach { item ->
+                                Text("• ${item.name} (${item.wearCount}x)", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text("UNWORN / DEADWEIGHT (${unwornDeadweight.size})", style = MaterialTheme.typography.labelLarge)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            unwornDeadweight.forEach { item ->
+                                Text("• ${item.name} — 0x worn (try pairing it this week)", style = MaterialTheme.typography.bodySmall, color = BrutalColors.MutedText)
+                            }
+                        } else {
+                            BrutalCard(containerColor = BrutalColors.Yellow) {
+                                Text(
+                                    "${unwornDeadweight.size} pieces in your closet have 0 wears.",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    "Upgrade to Crinkle Pro to see your Most-Worn Heroes & Deadweight breakdown.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrutalColors.MutedText
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            BrutalButton(
+                                text = "Unlock Wear Insights (Pro)",
+                                containerColor = BrutalColors.Lime,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    proHighlight = "Unlock Wear Analytics & Deadweight Detector with Crinkle Pro!"
+                                    showProSheet = true
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (activeSubTab == "DAILY") {
             if (pendingLaundry != null) {
                 item {
                     BrutalCard(containerColor = BrutalColors.Yellow) {
@@ -228,7 +410,13 @@ fun CalendarLogScreen(
                         }
 
                         if (wornItems.isNotEmpty()) {
-                            OutfitFlatLayCollage(items = wornItems)
+                            LookbookMagazineSpreadCard(
+                                items = wornItems,
+                                title = log.notes ?: log.occasion,
+                                occasion = log.occasion,
+                                subtitle = log.weatherSummary,
+                                wornBadge = "WORN • LOGGED"
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
                             BrutalButton(
                                 text = "Mark Worn Items Laundry",
@@ -241,7 +429,16 @@ fun CalendarLogScreen(
                     }
                 }
             }
+            }
         }
+    }
+
+    if (showProSheet) {
+        CrinkleProSheet(
+            proManager = proManager,
+            featureHighlight = proHighlight,
+            onDismiss = { showProSheet = false }
+        )
     }
 
     if (showLogDialog) {

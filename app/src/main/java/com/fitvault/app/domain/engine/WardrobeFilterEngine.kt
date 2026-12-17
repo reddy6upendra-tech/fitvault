@@ -5,7 +5,9 @@ import com.fitvault.app.data.local.db.CooldownRuleEntity
 import com.fitvault.app.data.local.db.WearLogEntity
 import com.fitvault.app.domain.model.CooldownStatus
 import com.fitvault.app.domain.model.WardrobeFilterResult
-import java.util.concurrent.TimeUnit
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 class WardrobeFilterEngine {
 
@@ -70,8 +72,10 @@ class WardrobeFilterEngine {
             val daysRemaining = if (lastWorn == null || cooldownDays <= 0) {
                 0
             } else {
-                val elapsedMillis = (referenceTimeMillis - lastWorn).coerceAtLeast(0L)
-                val elapsedDays = TimeUnit.MILLISECONDS.toDays(elapsedMillis).toInt()
+                val zone = ZoneId.systemDefault()
+                val lastDate = Instant.ofEpochMilli(lastWorn).atZone(zone).toLocalDate()
+                val refDate = Instant.ofEpochMilli(referenceTimeMillis).atZone(zone).toLocalDate()
+                val elapsedDays = ChronoUnit.DAYS.between(lastDate, refDate).toInt().coerceAtLeast(0)
                 (cooldownDays - elapsedDays).coerceAtLeast(0)
             }
             CooldownStatus(

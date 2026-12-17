@@ -9,10 +9,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.fitvault.app.ui.navigation.FitVaultRoot
 import com.fitvault.app.ui.theme.FitVaultTheme
@@ -43,10 +45,17 @@ class MainActivity : ComponentActivity() {
 
         val app = application as FitVaultApp
         app.container.analyticsManager.trackAppSessionAsync()
+        app.container.proManager.handleDeepLink(intent?.data)
         requestInitialPermissionsOnce()
 
         setContent {
-            FitVaultTheme {
+            val themeMode by app.container.apiKeyStore.themeModeFlow.collectAsStateWithLifecycle()
+            val darkTheme = when (themeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            FitVaultTheme(darkTheme = darkTheme) {
                 FitVaultRoot(
                     container = app.container,
                     highlightedOutfitId = highlightedOutfitId
@@ -55,9 +64,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        (application as FitVaultApp).container.proManager.syncProStatusAsync()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        (application as FitVaultApp).container.proManager.handleDeepLink(intent.data)
         highlightedOutfitId = intent.getStringExtra(NotificationHelper.EXTRA_OUTFIT_ID)
     }
 

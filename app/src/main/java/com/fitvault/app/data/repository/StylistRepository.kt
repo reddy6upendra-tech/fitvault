@@ -32,6 +32,7 @@ class StylistRepository(
     private val imageStorage: ImageStorageManager
 ) {
 
+    private val historyLock = Any()
     private val recentShownHistory = ArrayDeque<Set<String>>()
 
     fun observeOutfits(): Flow<List<OutfitEntity>> = outfitDao.observeAll()
@@ -78,7 +79,8 @@ class StylistRepository(
 
         val liked = outfitDao.getLikedOutfits()
         val disliked = outfitDao.getDislikedOutfits()
-        val previouslyShown = (outfitDao.getUnpinned().map { it.itemIds.toSet() } + recentShownHistory).distinct()
+        val historySnapshot = synchronized(historyLock) { recentShownHistory.toList() }
+        val previouslyShown = (outfitDao.getUnpinned().map { it.itemIds.toSet() } + historySnapshot).distinct()
 
         val response = offlineStylistEngine.generateOutfits(
             profile = profile,
@@ -149,13 +151,15 @@ class StylistRepository(
             outfitDao.deleteUnpinned()
         }
         outfitDao.upsertAll(finalList)
-        finalList.forEach { entity ->
-            val set = entity.itemIds.toSet()
-            recentShownHistory.removeAll { it == set }
-            recentShownHistory.addLast(set)
-        }
-        while (recentShownHistory.size > 12) {
-            recentShownHistory.removeFirst()
+        synchronized(historyLock) {
+            finalList.forEach { entity ->
+                val set = entity.itemIds.toSet()
+                recentShownHistory.removeAll { it == set }
+                recentShownHistory.addLast(set)
+            }
+            while (recentShownHistory.size > 12) {
+                recentShownHistory.removeFirst()
+            }
         }
         return finalList
     }
@@ -176,8 +180,14 @@ class StylistRepository(
     }
 
     suspend fun attachTryOnImageFromUri(outfitId: String, uri: Uri): String {
+        val existing = outfitDao.getById(outfitId)
         val savedPath = imageStorage.saveTryOnFromUri(uri, outfitId)
             ?: throw IllegalArgumentException("Could not load selected image.")
+        val oldPath = existing?.tryOnImagePath
+        if (!oldPath.isNullOrBlank() && oldPath != savedPath) {
+            val isUsedInLogs = wearLogDao.getSince(0L).any { it.tryOnImagePath == oldPath }
+            if (!isUsedInLogs) imageStorage.deleteFileQuietly(oldPath)
+        }
         outfitDao.updateTryOnPath(outfitId, savedPath)
         return savedPath
     }
@@ -221,7 +231,11 @@ class StylistRepository(
 
     suspend fun deleteOutfit(outfitId: String) {
         val existing = outfitDao.getById(outfitId)
-        imageStorage.deleteFileQuietly(existing?.tryOnImagePath)
+        val oldPath = existing?.tryOnImagePath
+        if (!oldPath.isNullOrBlank()) {
+            val isUsedInLogs = wearLogDao.getSince(0L).any { it.tryOnImagePath == oldPath }
+            if (!isUsedInLogs) imageStorage.deleteFileQuietly(oldPath)
+        }
         outfitDao.deleteById(outfitId)
     }
 }

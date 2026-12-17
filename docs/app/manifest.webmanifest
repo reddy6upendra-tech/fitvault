@@ -1,19 +1,19 @@
 {
-  "name": "Crinkle — Wardrobe & Outfit Lookbook",
+  "name": "Crinkle — Personal Wardrobe & Outfit Studio",
   "short_name": "Crinkle",
-  "description": "Offline digital wardrobe organizer, Mix & Match outfit planner, and personal lookbook for Android and iPhone.",
+  "description": "100% private digital wardrobe, horizontal closet racks, mix & match outfit rails, and lookbook studio.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FAF7F2",
-  "theme_color": "#181512",
+  "theme_color": "#FAF7F2",
   "icons": [
     {
       "src": "../assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "../assets/icon-512.png",

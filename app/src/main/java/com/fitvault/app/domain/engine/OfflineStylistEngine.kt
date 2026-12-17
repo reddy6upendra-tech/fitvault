@@ -54,7 +54,7 @@ class OfflineStylistEngine {
         val isRainy = precipPct >= 35 || ("cool" in profile.climateZone.lowercase() && "rain" in profile.climateZone.lowercase() && weather == null) ||
             promptWords.any { it in setOf("rain", "rainy", "monsoon", "wet") }
 
-        val likedColors = likedOutfits
+        val likedItemIds = likedOutfits
             .flatMap { it.itemIds }
             .toSet()
         val dislikedCombos = dislikedOutfits
@@ -120,7 +120,7 @@ class OfflineStylistEngine {
             if ("street" in envLower && item.fit.equals("Relaxed", true)) s += 6
 
             // Positive feedback bias
-            if (likedColors.contains(item.id)) s += 8
+            if (likedItemIds.contains(item.id)) s += 8
             return s
         }
 
@@ -141,27 +141,31 @@ class OfflineStylistEngine {
                     val pickedItems = mutableListOf(top, bottom)
 
                     // Optional Outerwear for cool/rainy days or layering prompts
-                    val wantsLayer = isCool || isRainy || promptWords.any { it in setOf("jacket", "layer", "hoodie", "blazer", "outerwear") }
+                    val explicitOuterPrompt = promptWords.any { it in setOf("jacket", "layer", "hoodie", "blazer", "outerwear") }
+                    val wantsLayer = isCool || isRainy || explicitOuterPrompt
                     if (wantsLayer && outerwear.isNotEmpty()) {
-                        val bestOuter = outerwear.maxByOrNull { outer ->
-                            scoreItemContext(outer) +
-                                (rng?.nextInt(0, 12) ?: 0) +
-                                OnDeviceColorUtils.scoreOutfitColors(
-                                    listOf(
-                                        top.primaryColor to top.colorHex,
-                                        bottom.primaryColor to bottom.colorHex,
-                                        outer.primaryColor to outer.colorHex
-                                    ),
-                                    profile.bestColors,
-                                    profile.colorsToAvoid
-                                )
-                        }
+                        val bestOuter = outerwear
+                            .filter { outer -> explicitOuterPrompt || formalityPairBonus(top.formality, outer.formality) >= 0 }
+                            .maxByOrNull { outer ->
+                                scoreItemContext(outer) +
+                                    formalityPairBonus(top.formality, outer.formality) +
+                                    (rng?.nextInt(0, 12) ?: 0) +
+                                    OnDeviceColorUtils.scoreOutfitColors(
+                                        listOf(
+                                            top.primaryColor to top.colorHex,
+                                            bottom.primaryColor to bottom.colorHex,
+                                            outer.primaryColor to outer.colorHex
+                                        ),
+                                        profile.bestColors,
+                                        profile.colorsToAvoid
+                                    )
+                            }
                         if (bestOuter != null) pickedItems.add(bestOuter)
                     }
 
-                    // Best matching footwear (shuffled gently on repeat clicks when multiple pairs exist)
+                    // Best matching footwear (try alternative shoes if top pick forms a recently worn/disliked combo)
                     if (footwear.isNotEmpty()) {
-                        val bestShoe = footwear.maxByOrNull { shoe ->
+                        val rankedShoes = footwear.sortedByDescending { shoe ->
                             scoreItemContext(shoe) +
                                 (rng?.nextInt(0, 12) ?: 0) +
                                 formalityPairBonus(top.formality, shoe.formality) +
@@ -171,15 +175,32 @@ class OfflineStylistEngine {
                                     profile.colorsToAvoid
                                 )
                         }
-                        if (bestShoe != null) pickedItems.add(bestShoe)
-                    }
+                        val bestAcc = if (accessories.isNotEmpty() && pickedItems.size < 4) {
+                            accessories.maxByOrNull { acc ->
+                                scoreItemContext(acc) + (rng?.nextInt(0, 10) ?: 0) + formalityPairBonus(top.formality, acc.formality)
+                            }
+                        } else null
 
-                    // Optional matching accessory
-                    if (accessories.isNotEmpty()) {
+                        var chosen = false
+                        for (shoe in rankedShoes.take(3)) {
+                            val trial = pickedItems + shoe + listOfNotNull(bestAcc)
+                            val trialSet = trial.map { it.id }.toSet()
+                            if (recentExactComboSets.none { it == trialSet } && dislikedCombos.none { it == trialSet }) {
+                                pickedItems.add(shoe)
+                                if (bestAcc != null) pickedItems.add(bestAcc)
+                                chosen = true
+                                break
+                            }
+                        }
+                        if (!chosen) {
+                            pickedItems.add(rankedShoes.first())
+                            if (bestAcc != null) pickedItems.add(bestAcc)
+                        }
+                    } else if (accessories.isNotEmpty() && pickedItems.size < 5) {
                         val bestAcc = accessories.maxByOrNull { acc ->
                             scoreItemContext(acc) + (rng?.nextInt(0, 10) ?: 0) + formalityPairBonus(top.formality, acc.formality)
                         }
-                        if (bestAcc != null && pickedItems.size < 5) pickedItems.add(bestAcc)
+                        if (bestAcc != null) pickedItems.add(bestAcc)
                     }
 
                     val ids = pickedItems.map { it.id }.distinct()

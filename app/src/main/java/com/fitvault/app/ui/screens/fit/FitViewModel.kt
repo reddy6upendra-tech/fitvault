@@ -235,6 +235,34 @@ class FitViewModel(
         }
     }
 
+    fun shareCustomOutfitCard(context: Context, items: List<ClothingItemEntity>, occasion: String) {
+        if (items.isEmpty()) return
+        val synthetic = OutfitEntity(
+            id = "mix_${System.currentTimeMillis()}",
+            title = items.take(2).joinToString(" & ") { it.primaryColor }.ifBlank { "Crinkle Mix" },
+            occasion = occasion,
+            itemIds = items.map { it.id },
+            stylingNotes = "Mixed & matched on Crinkle",
+            bodyAndSkinMatchReason = items.joinToString(" · ") { it.name },
+            createdAt = System.currentTimeMillis()
+        )
+        shareOutfitCard(context, synthetic, items)
+    }
+
+    fun wearCustomOutfitToday(items: List<ClothingItemEntity>, occasion: String, onNavigateToLog: () -> Unit) {
+        if (items.isEmpty()) return
+        val synthetic = OutfitEntity(
+            id = "mix_${System.currentTimeMillis()}",
+            title = items.take(2).joinToString(" & ") { it.primaryColor }.ifBlank { "Crinkle Mix" },
+            occasion = occasion,
+            itemIds = items.map { it.id },
+            stylingNotes = "Mixed & matched on Crinkle",
+            bodyAndSkinMatchReason = items.joinToString(" · ") { it.name },
+            createdAt = System.currentTimeMillis()
+        )
+        wearToday(synthetic, onNavigateToLog)
+    }
+
     fun wearToday(outfit: OutfitEntity, onNavigateToLog: () -> Unit) {
         viewModelScope.launch {
             val itemsMap = dataSnapshot.value.itemsById

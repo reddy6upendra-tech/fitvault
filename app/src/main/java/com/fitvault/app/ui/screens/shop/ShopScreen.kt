@@ -41,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,8 +80,18 @@ fun ShopScreen(
     val data by viewModel.data.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var budgetMinText by remember(data.profile.budgetMin) { mutableStateOf(data.profile.budgetMin.toString()) }
-    var budgetMaxText by remember(data.profile.budgetMax) { mutableStateOf(data.profile.budgetMax.toString()) }
+    var budgetMinText by remember { mutableStateOf(data.profile.budgetMin.toString()) }
+    var budgetMaxText by remember { mutableStateOf(data.profile.budgetMax.toString()) }
+    LaunchedEffect(data.profile.budgetMin) {
+        if (budgetMinText.toIntOrNull() != data.profile.budgetMin) {
+            budgetMinText = data.profile.budgetMin.toString()
+        }
+    }
+    LaunchedEffect(data.profile.budgetMax) {
+        if (budgetMaxText.toIntOrNull() != data.profile.budgetMax) {
+            budgetMaxText = data.profile.budgetMax.toString()
+        }
+    }
     var setupExpanded by remember(data.recommendations.isEmpty()) {
         mutableStateOf(data.recommendations.isEmpty())
     }

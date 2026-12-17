@@ -24,6 +24,14 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
+data class PlannedDayFit(
+    val epochDay: Long,
+    val dayLabel: String,
+    val dayOfMonth: Int,
+    val monthValue: Int,
+    val outfit: OutfitEntity?
+)
+
 data class CalendarDataSnapshot(
     val selectedMonth: YearMonth = YearMonth.now(),
     val selectedEpochDay: Long = DateUtils.todayEpochDay(),
@@ -50,7 +58,70 @@ class CalendarLogViewModel(
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    private val _weeklyPlan = MutableStateFlow<List<PlannedDayFit>>(emptyList())
+    val weeklyPlan: StateFlow<List<PlannedDayFit>> = _weeklyPlan.asStateFlow()
+
+    private val _isGeneratingWeek = MutableStateFlow(false)
+    val isGeneratingWeek: StateFlow<Boolean> = _isGeneratingWeek.asStateFlow()
+
     val pendingLaundryBanner = calendarRepository.pendingLaundryBanner
+
+    fun generateWeeklyPlan() {
+        if (_isGeneratingWeek.value) return
+        viewModelScope.launch {
+            _isGeneratingWeek.value = true
+            runCatching {
+                val profile = profileRepository.getOrCreateProfile()
+                val generated = runCatching {
+                    stylistRepository.generateOutfits(
+                        occasion = profile.weekdayOccasion.ifBlank { "College Daily" },
+                        customPrompt = null,
+                        includeCooldownItems = false,
+                        outfitCount = 7,
+                        clearPreviousUnpinned = false
+                    )
+                }.getOrElse {
+                    stylistRepository.generateOutfits(
+                        occasion = profile.weekdayOccasion.ifBlank { "College Daily" },
+                        customPrompt = null,
+                        includeCooldownItems = true,
+                        outfitCount = 7,
+                        clearPreviousUnpinned = false
+                    )
+                }
+                val today = LocalDate.now()
+                val plan = (0..6).map { offset ->
+                    val date = today.plusDays(offset.toLong())
+                    val label = date.dayOfWeek.name.take(3)
+                    PlannedDayFit(
+                        epochDay = date.toEpochDay(),
+                        dayLabel = label,
+                        dayOfMonth = date.dayOfMonth,
+                        monthValue = date.monthValue,
+                        outfit = generated.getOrNull(offset % generated.size.coerceAtLeast(1))
+                    )
+                }
+                _weeklyPlan.value = plan
+            }.onFailure { err ->
+                _statusMessage.value = err.message ?: "Add more clean items to generate a 7-day plan."
+            }
+            _isGeneratingWeek.value = false
+        }
+    }
+
+    fun logPlannedDay(dayFit: PlannedDayFit) {
+        val outfit = dayFit.outfit ?: return
+        viewModelScope.launch {
+            calendarRepository.logWear(
+                dateEpochDay = dayFit.epochDay,
+                itemIds = outfit.itemIds,
+                occasion = outfit.occasion,
+                outfitId = outfit.id,
+                notes = outfit.title
+            )
+            _statusMessage.value = "Logged ${outfit.title} for ${dayFit.dayLabel}!"
+        }
+    }
 
     fun movePendingLaundryItems() {
         val banner = pendingLaundryBanner.value ?: return

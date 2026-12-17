@@ -9,8 +9,6 @@ object Routes {
     const val SHOP = "shop"
     const val STUDIO = "studio"
     const val STUDIO_GUIDE = "studio_guide"
-    const val STUDIO_HAIRSTYLES = "studio_hairstyles"
-    const val STUDIO_MIRROR = "studio_mirror"
     const val STUDIO_PACKING = "studio_packing"
     const val STUDIO_PROFILE = "studio_profile"
     const val STUDIO_SETTINGS = "studio_settings"

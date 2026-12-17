@@ -44,12 +44,16 @@ import com.fitvault.app.ui.screens.fit.FitScreen
 import com.fitvault.app.ui.screens.fit.FitViewModel
 import com.fitvault.app.ui.screens.onboarding.OnboardingScreen
 import com.fitvault.app.ui.screens.onboarding.OnboardingViewModel
+import com.fitvault.app.ui.screens.shop.ShopScreen
+import com.fitvault.app.ui.screens.shop.ShopViewModel
 import com.fitvault.app.ui.screens.studio.AppGuideScreen
 import com.fitvault.app.ui.screens.studio.ProfileScreen
 import com.fitvault.app.ui.screens.studio.ProfileViewModel
 import com.fitvault.app.ui.screens.studio.SettingsScreen
 import com.fitvault.app.ui.screens.studio.SettingsViewModel
 import com.fitvault.app.ui.screens.studio.StudioScreen
+import com.fitvault.app.ui.screens.studio.TripPackingScreen
+import com.fitvault.app.ui.screens.studio.TripPackingViewModel
 import com.fitvault.app.ui.theme.BrutalColors
 
 private const val CAPTURED_URI_KEY = "captured_uri"
@@ -187,6 +191,7 @@ fun FitVaultRoot(
                 )
                 FitScreen(
                     viewModel = vm,
+                    proManager = container.proManager,
                     highlightedOutfitId = highlightedOutfitId,
                     onGoToCloset = {
                         navController.navigate(Routes.CLOSET) {
@@ -233,7 +238,7 @@ fun FitVaultRoot(
             ) { entry ->
                 val itemId = entry.arguments?.getString("itemId").orEmpty()
                 val vm: ClosetViewModel = viewModel(
-                    factory = ClosetViewModel.Factory(container.closetRepository, container.profileRepository)
+                    factory = ClosetViewModel.Factory(container.closetRepository, container.profileRepository, container.analyticsManager)
                 )
                 ItemDetailScreen(
                     itemId = itemId,
@@ -252,7 +257,34 @@ fun FitVaultRoot(
                         container.filterEngine
                     )
                 )
-                CalendarLogScreen(viewModel = vm)
+                CalendarLogScreen(
+                    viewModel = vm,
+                    proManager = container.proManager
+                )
+            }
+
+            composable(Routes.SHOP) {
+                val vm: ShopViewModel = viewModel(
+                    factory = ShopViewModel.Factory(
+                        container.shoppingRepository,
+                        container.profileRepository,
+                        container.closetRepository
+                    )
+                )
+                ShopScreen(viewModel = vm)
+            }
+
+            composable(Routes.STUDIO_PACKING) {
+                val vm: TripPackingViewModel = viewModel(
+                    factory = TripPackingViewModel.Factory(
+                        container.studioRepository,
+                        container.closetRepository
+                    )
+                )
+                TripPackingScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() }
+                )
             }
 
             composable(Routes.STUDIO) {
@@ -261,9 +293,12 @@ fun FitVaultRoot(
                 )
                 StudioScreen(
                     profileViewModel = profileVm,
+                    proManager = container.proManager,
                     onOpenProfile = { navController.navigate(Routes.STUDIO_PROFILE) },
                     onOpenSettings = { navController.navigate(Routes.STUDIO_SETTINGS) },
-                    onOpenGuide = { navController.navigate(Routes.STUDIO_GUIDE) }
+                    onOpenGuide = { navController.navigate(Routes.STUDIO_GUIDE) },
+                    onOpenShop = { navController.navigate(Routes.SHOP) },
+                    onOpenPacking = { navController.navigate(Routes.STUDIO_PACKING) }
                 )
             }
 
@@ -286,7 +321,7 @@ fun FitVaultRoot(
 
             composable(Routes.STUDIO_PROFILE) { entry ->
                 val vm: ProfileViewModel = viewModel(
-                    factory = ProfileViewModel.Factory(container.profileRepository)
+                    factory = ProfileViewModel.Factory(container.profileRepository, container.analyticsManager)
                 )
                 val capturedUri by entry.savedStateHandle
                     .getStateFlow<String?>(CAPTURED_URI_KEY, null)
@@ -326,6 +361,10 @@ fun FitVaultRoot(
                 )
                 SettingsScreen(
                     viewModel = vm,
+                    proManager = container.proManager,
+                    closetRepository = container.closetRepository,
+                    imageStorage = container.imageStorage,
+                    database = container.database,
                     onOpenGuide = { navController.navigate(Routes.STUDIO_GUIDE) },
                     onBack = { navController.popBackStack() }
                 )

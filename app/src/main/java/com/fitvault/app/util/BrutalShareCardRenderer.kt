@@ -43,7 +43,7 @@ object BrutalShareCardRenderer {
         sharePngFile(
             context,
             file,
-            "Styled with Attire (${outfit.title}) — free offline wardrobe & outfit app: $siteHost"
+            "Styled with Crinkle (${outfit.title}) — free offline wardrobe & outfit app: $siteHost"
         )
     }
 
@@ -55,7 +55,7 @@ object BrutalShareCardRenderer {
         val file = withContext(Dispatchers.IO) {
             renderMirrorPng(shareDir, check)
         }
-        sharePngFile(context, file, "Attire Mirror Check: ${check.overallScore}/10")
+        sharePngFile(context, file, "Crinkle Mirror Check: ${check.overallScore}/10")
     }
 
     suspend fun shareHairstyleCard(
@@ -67,7 +67,7 @@ object BrutalShareCardRenderer {
         val file = withContext(Dispatchers.IO) {
             renderHairstylePng(shareDir, check, suggestions)
         }
-        sharePngFile(context, file, "Attire Style Note: ${check.faceShape} (${check.currentHaircutScore}/10)")
+        sharePngFile(context, file, "Crinkle Style Note: ${check.faceShape} (${check.currentHaircutScore}/10)")
     }
 
     private fun sharePngFile(context: Context, file: File, text: String) {
@@ -78,7 +78,10 @@ object BrutalShareCardRenderer {
             putExtra(Intent.EXTRA_TEXT, text)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Share Attire Lookbook"))
+        val chooser = Intent.createChooser(intent, "Share Crinkle Lookbook").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
     }
 
     private fun renderOutfitPng(
@@ -88,44 +91,62 @@ object BrutalShareCardRenderer {
     ): File {
         val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        drawBaseCanvas(canvas, "LOOKBOOK", outfit.occasion.uppercase(), Color.parseColor("#EDE2CE"))
+        drawBaseCanvas(canvas, "CRINKLE  •  EDIT", outfit.occasion.uppercase(), Color.parseColor("#EDE2CE"))
 
-        drawBrutalText(canvas, outfit.title.uppercase(), 56f, 185f, WIDTH - 112, 46f, bold = true)
+        drawBrutalText(canvas, "TODAY'S EDIT.", 56f, 178f, WIDTH - 112, 54f, bold = true, color = Color.parseColor("#181512"))
 
         val tryOnFile = outfit.tryOnImagePath?.let { File(it) }?.takeIf { it.exists() }
         if (tryOnFile != null) {
-            drawBrutalCard(canvas, 56f, 265f, WIDTH - 56f, 920f, Color.WHITE)
+            drawBrutalCard(canvas, 56f, 265f, WIDTH - 56f, 920f, Color.WHITE, shadow = 0f)
             decodeScaledBitmap(tryOnFile, 900, 620)?.let { photo ->
                 drawBitmapCenterCrop(canvas, photo, RectF(68f, 277f, WIDTH - 68f, 908f))
                 photo.recycle()
             }
         } else {
-            drawBrutalCard(canvas, 56f, 265f, WIDTH - 56f, 920f, Color.WHITE)
-            val cols = 2
-            val pad = 80f
-            val gap = 24f
-            val cellW = (WIDTH - pad * 2 - gap) / cols
-            val cellH = 290f
-            items.take(4).forEachIndexed { idx, item ->
-                val r = idx / cols
-                val c = idx % cols
-                val left = pad + c * (cellW + gap)
-                val top = 290f + r * (cellH + gap)
-                drawBrutalCard(canvas, left, top, left + cellW, top + cellH, Color.parseColor("#FFFDF5"), shadow = 6f)
-                val path = listOf(item.cutoutImagePath, item.originalImagePath).firstOrNull { File(it).exists() }
+            // Left vertical color-palette swatches
+            val swatchItems = items.distinctBy { it.primaryColor }.take(4)
+            var sy = 285f
+            swatchItems.forEach { piece ->
+                val swPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = runCatching { Color.parseColor(piece.colorHex) }.getOrElse { Color.DKGRAY }
+                    style = Paint.Style.FILL
+                }
+                val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#181512")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 3f
+                }
+                canvas.drawCircle(104f, sy + 36f, 32f, swPaint)
+                canvas.drawCircle(104f, sy + 36f, 32f, ringPaint)
+                drawBrutalText(canvas, piece.primaryColor.uppercase().take(8), 54f, sy + 78f, 108, 18f, bold = true, color = Color.parseColor("#6B6257"))
+                sy += 136f
+            }
+
+            // Right editorial magazine spread card
+            drawBrutalCard(canvas, 180f, 265f, WIDTH - 56f, 920f, Color.WHITE, shadow = 0f)
+            val topPiece = items.firstOrNull { it.category in listOf("TOP", "ETHNIC", "FULL_BODY", "OUTERWEAR") } ?: items.firstOrNull()
+            val bottomPiece = items.firstOrNull { it.category == "BOTTOM" && it != topPiece } ?: items.getOrNull(1)
+            val footPiece = items.firstOrNull { it.category == "FOOTWEAR" && it != topPiece && it != bottomPiece } ?: items.getOrNull(2)
+
+            fun drawSpreadTile(piece: ClothingItemEntity?, l: Float, t: Float, r: Float, b: Float) {
+                if (piece == null) return
+                drawBrutalCard(canvas, l, t, r, b, Color.parseColor("#FCFBF8"), shadow = 0f)
+                val path = listOf(piece.cutoutImagePath, piece.originalImagePath).firstOrNull { File(it).exists() }
                 if (path != null) {
-                    decodeScaledBitmap(File(path), 400, 210)?.let { itemBmp ->
-                        drawBitmapFit(canvas, itemBmp, RectF(left + 16f, top + 14f, left + cellW - 16f, top + cellH - 54f))
+                    decodeScaledBitmap(File(path), (r - l).toInt(), (b - t).toInt())?.let { itemBmp ->
+                        drawBitmapFit(canvas, itemBmp, RectF(l + 14f, t + 14f, r - 14f, b - 14f))
                         itemBmp.recycle()
                     }
                 }
-                drawBrutalText(canvas, item.name, left + 16f, top + cellH - 42f, (cellW - 32).toInt(), 24f, bold = true)
             }
+            drawSpreadTile(topPiece, 204f, 289f, 640f, 660f)
+            drawSpreadTile(footPiece, 666f, 289f, WIDTH - 80f, 560f)
+            drawSpreadTile(bottomPiece, 430f, 530f, WIDTH - 80f, 896f)
         }
 
         drawBrutalCard(canvas, 56f, 950f, WIDTH - 56f, 1280f, Color.parseColor("#EDE2CE"), shadow = 0f)
-        val piecesLine = items.joinToString(" • ") { it.name }
-        drawBrutalText(canvas, "PIECES: $piecesLine", 80f, 975f, WIDTH - 160, 26f, bold = true, color = Color.parseColor("#181512"))
+        val piecesLine = items.joinToString("  ·  ") { it.name.uppercase() }
+        drawBrutalText(canvas, piecesLine, 80f, 978f, WIDTH - 160, 25f, bold = true, color = Color.parseColor("#181512"))
         drawBrutalText(canvas, outfit.bodyAndSkinMatchReason, 80f, 1085f, WIDTH - 160, 24f, bold = false, color = Color.parseColor("#544D44"))
 
         drawFooter(canvas)
@@ -221,13 +242,17 @@ object BrutalShareCardRenderer {
 
     private fun drawFooter(canvas: Canvas) {
         drawBrutalCard(canvas, 56f, 1320f, WIDTH - 56f, 1396f, Color.parseColor("#181512"), shadow = 0f)
+        val shortHost = AppConfig.WEBSITE_BASE_URL
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .trimEnd('/')
         drawBrutalText(
             canvas,
-            "STYLED WITH ATTIRE  •  FREE OFFLINE WARDROBE  •  ATTIRE.APP",
-            84f,
-            1342f,
-            WIDTH - 168,
-            24f,
+            "STYLED OFFLINE WITH CRINKLE  •  $shortHost",
+            78f,
+            1344f,
+            WIDTH - 156,
+            21f,
             bold = true,
             color = Color.parseColor("#FAF7F2")
         )

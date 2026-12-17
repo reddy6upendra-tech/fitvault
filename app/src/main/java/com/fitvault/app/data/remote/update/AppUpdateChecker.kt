@@ -13,7 +13,7 @@ import okhttp3.Request
 
 @Serializable
 data class RemoteAppVersionDto(
-    val appName: String = "Attire",
+    val appName: String = "Crinkle",
     val versionCode: Int = 0,
     val versionName: String = "",
     val apkFile: String = "",

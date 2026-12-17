@@ -78,7 +78,7 @@ fun AppGuideScreen(
                 title = "Evaluate Your 3 Photos",
                 whatToDo = listOf(
                     "Open Studio → My Style Profile and upload up to 3 natural-light photos (face selfie + full-body standing).",
-                    "Tap Evaluate My 3 Photos — Attire analyzes your skin undertone, contrast & best palette 100% offline.",
+                    "Tap Evaluate My 3 Photos — Crinkle analyzes your skin undertone, contrast & best palette 100% offline.",
                     "Pick your Style Preference (Men / Women / Unisex) and Vibes."
                 ),
                 proTip = "Your primary full-body photo is also reused automatically when using Free Try-On.",
@@ -94,7 +94,7 @@ fun AppGuideScreen(
                 title = "Upload & Segregate Your Closet",
                 whatToDo = listOf(
                     "Open CLOSET and tap + Add → Bulk Gallery Import (up to 20 items) or Camera.",
-                    "Attire removes messy backgrounds cleanly on-device and tags clothing categories and colors automatically.",
+                    "Crinkle removes messy backgrounds cleanly on-device and tags clothing categories and colors automatically.",
                     "Use the Just Imported bar (or tap the category pill on any card) for 1-tap category tweaks."
                 ),
                 proTip = "Tap the green Check icon on any card to move worn clothes into Laundry, or Wash All Laundry in 1 tap.",
@@ -149,7 +149,7 @@ fun AppGuideScreen(
             .background(BrutalColors.Cream)
     ) {
         BrutalTopBar(
-            title = "HOW TO USE ATTIRE",
+            title = "HOW TO USE CRINKLE",
             subtitle = "Simple 4-Step Guide (100% Free & Offline)",
             navigationIcon = {
                 IconButton(onClick = onBack) {

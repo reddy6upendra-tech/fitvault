@@ -1,0 +1,110 @@
+/* Shared Editorial UI Helpers + Single-Currency Auto-Detected CrinkleProSheet */
+export const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbzydw6LyW8-oEAqZhmrf1qCNcgXQ2xfxz9bXQ8MY6Buveg9r2uXUBVaKTY-4X3e3yvT/exec";
+
+export const esc = (s) =>
+  String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+export function isIndiaCountry() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const lang = (navigator.language || "").toUpperCase();
+  return tz === "Asia/Kolkata" || tz === "Asia/Calcutta" || lang.endsWith("-IN");
+}
+
+export function isPro(state) {
+  return Boolean(state.proCode && state.proCode.trim().length >= 4);
+}
+
+export function showToast(msg) {
+  let el = document.getElementById("crinkle-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "crinkle-toast";
+    el.style.cssText =
+      "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#181512;color:#FAF7F2;padding:10px 16px;border-radius:999px;font-size:0.82rem;font-weight:600;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,0.22);max-width:90vw;text-align:center;";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = "1";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = "0"; }, 2600);
+}
+
+export async function shareLookCard(pieces, subtitle) {
+  if (!pieces.length) return showToast("Nothing to share");
+  const c = document.createElement("canvas");
+  c.width = 900; c.height = 1125;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#FAF7F2"; ctx.fillRect(0, 0, 900, 1125);
+  ctx.strokeStyle = "#DAD1C3"; ctx.lineWidth = 3; ctx.strokeRect(28, 28, 844, 1069);
+
+  ctx.fillStyle = "#181512"; ctx.font = "700 44px Georgia, serif";
+  ctx.fillText("CRINKLE LOOKBOOK", 56, 94);
+  ctx.fillStyle = "#6B6257"; ctx.font = "600 22px sans-serif";
+  ctx.fillText(subtitle || "Daily Editorial Mix", 56, 130);
+
+  const boxes = [
+    { x: 160, y: 185, w: 380, h: 360 },
+    { x: 340, y: 460, w: 380, h: 360 },
+    { x: 130, y: 710, w: 310, h: 270 }
+  ];
+  for (let i = 0; i < Math.min(3, pieces.length); i++) {
+    const box = boxes[i];
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle = "#DAD1C3"; ctx.strokeRect(box.x, box.y, box.w, box.h);
+    const im = await new Promise((res) => {
+      const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = pieces[i].dataUrl;
+    });
+    if (im) {
+      const r = Math.min((box.w - 24) / im.width, (box.h - 24) / im.height);
+      ctx.drawImage(im, box.x + (box.w - im.width * r) / 2, box.y + (box.h - im.height * r) / 2, im.width * r, im.height * r);
+    }
+  }
+  ctx.fillStyle = "#181512"; ctx.font = "600 22px sans-serif";
+  ctx.fillText(pieces.map((p) => p.name).join("  •  "), 56, 1045);
+  ctx.fillStyle = "#6B6257"; ctx.font = "500 18px sans-serif";
+  ctx.fillText("Crinkle — 100% Private Pocket Wardrobe", 56, 1076);
+
+  const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+  const file = new File([blob], "crinkle-lookbook.png", { type: "image/png" });
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ title: "My Crinkle Look", files: [file] }); return; } catch (_) {}
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "crinkle-lookbook.png"; a.click();
+  showToast("Lookbook PNG saved");
+}
+
+export function renderProSheet(state) {
+  const india = isIndiaCountry();
+  const currency = india ? "INR" : "USD";
+  const plans = india
+    ? [{ k: "monthly", l: "Monthly", p: "₹49 / mo" }, { k: "yearly", l: "Yearly • Best Value", p: "₹299 / yr" }, { k: "lifetime", l: "Lifetime • Early Bird", p: "₹599 once" }]
+    : [{ k: "monthly", l: "Monthly", p: "$2.99 / mo" }, { k: "yearly", l: "Yearly • Best Value", p: "$14.99 / yr" }, { k: "lifetime", l: "Lifetime • Launch Offer", p: "$29.99 once" }];
+  const picked = state.modal?.plan || "yearly";
+  return `
+    <div class="sheet-backdrop" id="sheet-bg">
+      <div class="sheet-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="status-badge yellow">CRINKLE PRO</span>
+          <button class="tag-chip" id="close-modal">✕</button>
+        </div>
+        <h2 class="serif" style="font-size:1.5rem">Master Your Entire Wardrobe</h2>
+        <div style="font-size:0.82rem;color:var(--muted)">
+          Weekly Outfit Planner • Unlimited Saved Looks • Closet Gap Calculator • Trip Capsule • Wear Analytics • JSON Backup
+        </div>
+        ${plans.map((pl) => `<div class="plan-row ${picked === pl.k ? "selected" : ""}" data-pick-plan="${pl.k}"><strong>${pl.l}</strong><strong>${pl.p}</strong></div>`).join("")}
+        <a class="brutal-btn full" href="../pro.html?plan=${picked}&currency=${currency}&uid=${encodeURIComponent(state.uid)}">
+          Continue to Dodo Checkout →
+        </a>
+        <div style="display:flex;gap:8px">
+          <input class="input" id="modal-pro-code" placeholder="Have CRK-... code?" value="${esc(state.proCode)}">
+          <button class="brutal-btn white" id="btn-apply-pro">Unlock</button>
+        </div>
+      </div>
+    </div>`;
+}

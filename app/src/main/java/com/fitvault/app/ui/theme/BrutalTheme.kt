@@ -4,8 +4,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -14,23 +18,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Editorial Lookbook Design System (Warm Linen & Espresso Palette).
- * Symbol names kept stable across modules while visually delivering a refined magazine aesthetic.
+ * Crinkle Editorial Design System (Light Editorial Linen & Dark Luxury Obsidian).
+ * Mutable-state palette allows instant live theme switching across all screens.
  */
 object BrutalColors {
-    val Cream = Color(0xFFFAF7F2)      // Warm Linen Ivory canvas
-    val White = Color(0xFFFFFFFF)      // Crisp Lookbook Paper surface
-    val Black = Color(0xFF181512)      // Deep Espresso Charcoal ink & hairline borders
-    val Lime = Color(0xFFDDE5D7)       // Warm Sage Linen (primary subtle editorial CTA)
-    val Yellow = Color(0xFFEDE2CE)     // Champagne Sandstone (selected tags & callouts)
-    val Coral = Color(0xFFEED3C8)      // Soft Terracotta Rose (try-on & subtle highlights)
-    val Blue = Color(0xFF2D4356)       // Deep Slate Chambray (weather / info button)
-    val Lilac = Color(0xFFEAE3EE)      // Muted Mauve Mist (Style DNA & log accent)
-    val SoftGrey = Color(0xFFF2ECE1)   // Warm Oat neutral surface
-    val Hairline = Color(0xFFDAD1C3)   // Delicate editorial rule & card border
-    val MutedText = Color(0xFF6B6257)  // Warm Taupe caption text
-    val Mint = Color(0xFFE1EAE0)       // Soft Eucalyptus
-    val GoldStar = Color(0xFFD49A35)   // Editorial Champagne Amber for star ratings
+    var Cream by mutableStateOf(Color(0xFFFAF7F2))
+    var White by mutableStateOf(Color(0xFFFFFFFF))
+    var Black by mutableStateOf(Color(0xFF181512))
+    var Lime by mutableStateOf(Color(0xFFDDE5D7))
+    var Yellow by mutableStateOf(Color(0xFFEDE2CE))
+    var Coral by mutableStateOf(Color(0xFFEED3C8))
+    var Blue by mutableStateOf(Color(0xFF2D4356))
+    var Lilac by mutableStateOf(Color(0xFFEAE3EE))
+    var SoftGrey by mutableStateOf(Color(0xFFF2ECE1))
+    var Hairline by mutableStateOf(Color(0xFFDAD1C3))
+    var MutedText by mutableStateOf(Color(0xFF6B6257))
+    var Mint by mutableStateOf(Color(0xFFE1EAE0))
+    var GoldStar by mutableStateOf(Color(0xFFD49A35))
+    var IsDark by mutableStateOf(false)
 }
 
 object BrutalDimens {
@@ -44,29 +49,45 @@ object BrutalDimens {
 }
 
 private val EditorialLightColorScheme = lightColorScheme(
-    primary = BrutalColors.Black,
-    onPrimary = BrutalColors.Cream,
-    secondary = BrutalColors.Yellow,
-    onSecondary = BrutalColors.Black,
-    tertiary = BrutalColors.Coral,
-    onTertiary = BrutalColors.Black,
-    background = BrutalColors.Cream,
-    onBackground = BrutalColors.Black,
-    surface = BrutalColors.White,
-    onSurface = BrutalColors.Black,
-    surfaceVariant = BrutalColors.SoftGrey,
-    onSurfaceVariant = BrutalColors.MutedText,
-    outline = BrutalColors.Hairline
+    primary = Color(0xFF181512),
+    onPrimary = Color(0xFFFAF7F2),
+    secondary = Color(0xFFEDE2CE),
+    onSecondary = Color(0xFF181512),
+    tertiary = Color(0xFFEED3C8),
+    onTertiary = Color(0xFF181512),
+    background = Color(0xFFFAF7F2),
+    onBackground = Color(0xFF181512),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF181512),
+    surfaceVariant = Color(0xFFF2ECE1),
+    onSurfaceVariant = Color(0xFF6B6257),
+    outline = Color(0xFFDAD1C3)
 )
 
-val BrutalTypography = Typography(
+private val EditorialDarkColorScheme = darkColorScheme(
+    primary = Color(0xFFF5EFE6),
+    onPrimary = Color(0xFF111010),
+    secondary = Color(0xFF352D24),
+    onSecondary = Color(0xFFF5EFE6),
+    tertiary = Color(0xFF3C2926),
+    onTertiary = Color(0xFFF5EFE6),
+    background = Color(0xFF111010),
+    onBackground = Color(0xFFF5EFE6),
+    surface = Color(0xFF1D1B1A),
+    onSurface = Color(0xFFF5EFE6),
+    surfaceVariant = Color(0xFF262321),
+    onSurfaceVariant = Color(0xFFAFA598),
+    outline = Color(0xFF8C7756)
+)
+
+fun buildCrinkleTypography(ink: Color): Typography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.4).sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.Serif,
@@ -74,7 +95,7 @@ val BrutalTypography = Typography(
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.2).sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.Serif,
@@ -82,7 +103,7 @@ val BrutalTypography = Typography(
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -90,7 +111,7 @@ val BrutalTypography = Typography(
         fontSize = 15.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.2.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -98,21 +119,21 @@ val BrutalTypography = Typography(
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.3.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 19.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -120,7 +141,7 @@ val BrutalTypography = Typography(
         fontSize = 13.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.6.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -128,7 +149,7 @@ val BrutalTypography = Typography(
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.7.sp,
-        color = BrutalColors.Black
+        color = ink
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -136,7 +157,7 @@ val BrutalTypography = Typography(
         fontSize = 10.sp,
         lineHeight = 13.sp,
         letterSpacing = 0.5.sp,
-        color = BrutalColors.Black
+        color = ink
     )
 )
 
@@ -149,10 +170,47 @@ val BrutalShapes = Shapes(
 )
 
 @Composable
-fun FitVaultTheme(content: @Composable () -> Unit) {
+fun FitVaultTheme(
+    darkTheme: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    if (BrutalColors.IsDark != darkTheme) {
+        BrutalColors.IsDark = darkTheme
+        if (darkTheme) {
+            BrutalColors.Cream = Color(0xFF111010)
+            BrutalColors.White = Color(0xFF1D1B1A)
+            BrutalColors.Black = Color(0xFFF5EFE6)
+            BrutalColors.Lime = Color(0xFF2B3B2E)
+            BrutalColors.Yellow = Color(0xFF352D24)
+            BrutalColors.Coral = Color(0xFF3C2926)
+            BrutalColors.Blue = Color(0xFF2B3A4A)
+            BrutalColors.Lilac = Color(0xFF2D2634)
+            BrutalColors.SoftGrey = Color(0xFF262321)
+            BrutalColors.Hairline = Color(0xFF8C7756)
+            BrutalColors.MutedText = Color(0xFFAFA598)
+            BrutalColors.Mint = Color(0xFF223026)
+            BrutalColors.GoldStar = Color(0xFFE5B34A)
+        } else {
+            BrutalColors.Cream = Color(0xFFFAF7F2)
+            BrutalColors.White = Color(0xFFFFFFFF)
+            BrutalColors.Black = Color(0xFF181512)
+            BrutalColors.Lime = Color(0xFFDDE5D7)
+            BrutalColors.Yellow = Color(0xFFEDE2CE)
+            BrutalColors.Coral = Color(0xFFEED3C8)
+            BrutalColors.Blue = Color(0xFF2D4356)
+            BrutalColors.Lilac = Color(0xFFEAE3EE)
+            BrutalColors.SoftGrey = Color(0xFFF2ECE1)
+            BrutalColors.Hairline = Color(0xFFDAD1C3)
+            BrutalColors.MutedText = Color(0xFF6B6257)
+            BrutalColors.Mint = Color(0xFFE1EAE0)
+            BrutalColors.GoldStar = Color(0xFFD49A35)
+        }
+    }
+
+    val ink = BrutalColors.Black
     MaterialTheme(
-        colorScheme = EditorialLightColorScheme,
-        typography = BrutalTypography,
+        colorScheme = if (darkTheme) EditorialDarkColorScheme else EditorialLightColorScheme,
+        typography = buildCrinkleTypography(ink),
         shapes = BrutalShapes,
         content = content
     )

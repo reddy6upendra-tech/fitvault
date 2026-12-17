@@ -152,7 +152,7 @@ fun CameraCaptureScreen(
                     Text("CAMERA PERMISSION NEEDED", style = MaterialTheme.typography.headlineSmall)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Attire uses your camera locally to snap clothes, mirror checks, hairstyle angles, and reference photos.",
+                        "Crinkle uses your camera locally to snap clothes, mirror checks, hairstyle angles, and reference photos.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(14.dp))

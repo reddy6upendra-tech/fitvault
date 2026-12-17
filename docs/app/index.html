@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Crinkle — Personal Wardrobe &amp; Daily Outfit Studio</title>
-  <meta name="description" content="Organize your closet offline on horizontal racks, mix and match daily outfits on rails, and log your lookbook — iPhone &amp; Android." />
+  <meta name="description" content="100% private digital wardrobe, horizontal closet racks, mix and match outfit rails, and lookbook studio for iPhone &amp; Android." />
   <meta name="theme-color" content="#FAF7F2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -15,12 +15,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="app.css" />
-  <!-- TensorFlow.js + TFLite WebAssembly Runtime for fitvault_fashion_v4_dyn.tflite -->
-  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-tflite@0.0.1-alpha.10/dist/tf-tflite.min.js"></script>
-  <script defer src="ml.js"></script>
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="theme/tokens.css" />
+  <script defer src="./wasm/tf.min.js"></script>
+  <script defer src="./wasm/tf-tflite.min.js"></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="topbar">

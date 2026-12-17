@@ -52,20 +52,20 @@ object ColorBalanceCalculator {
         }
         val neutralPercent = ((neutralCount / total) * 100f).roundToInt()
 
-        val bestLower = profile.bestColors.map { it.lowercase() }
-        val avoidLower = profile.colorsToAvoid.map { it.lowercase() }
+        val bestLower = profile.bestColors.map { it.trim().lowercase() }.filter { it.isNotBlank() }
+        val avoidLower = profile.colorsToAvoid.map { it.trim().lowercase() }.filter { it.isNotBlank() }
 
         val avoidCount = items.count { item ->
-            val lower = item.primaryColor.lowercase()
-            avoidLower.any { a -> lower.contains(a) || a.contains(lower) }
+            val lower = item.primaryColor.trim().lowercase()
+            lower.isNotBlank() && avoidLower.any { a -> lower.contains(a) || a.contains(lower) }
         }
 
         val matchCount = if (bestLower.isEmpty()) {
             items.size - avoidCount
         } else {
             items.count { item ->
-                val lower = item.primaryColor.lowercase()
-                val matchesBest = bestLower.any { b -> lower.contains(b) || b.contains(lower) }
+                val lower = item.primaryColor.trim().lowercase()
+                val matchesBest = lower.isNotBlank() && bestLower.any { b -> lower.contains(b) || b.contains(lower) }
                 val isNeutral = neutralKeywords.any { lower.contains(it) }
                 matchesBest || isNeutral
             }

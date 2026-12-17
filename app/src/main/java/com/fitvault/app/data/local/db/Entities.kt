@@ -3,7 +3,9 @@ package com.fitvault.app.data.local.db
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.fitvault.app.AppConfig
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "user_profile")
 data class UserProfileEntity(
     @PrimaryKey
@@ -41,6 +43,7 @@ data class UserProfileEntity(
     val profileAnalyzedAt: Long? = null
 )
 
+@Serializable
 @Entity(tableName = "clothing_items")
 data class ClothingItemEntity(
     @PrimaryKey
@@ -64,6 +67,7 @@ data class ClothingItemEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Serializable
 @Entity(tableName = "cooldown_rules")
 data class CooldownRuleEntity(
     @PrimaryKey
@@ -85,6 +89,7 @@ data class CooldownRuleEntity(
     }
 }
 
+@Serializable
 @Entity(tableName = "outfits")
 data class OutfitEntity(
     @PrimaryKey
@@ -103,6 +108,7 @@ data class OutfitEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Serializable
 @Entity(tableName = "wear_logs")
 data class WearLogEntity(
     @PrimaryKey

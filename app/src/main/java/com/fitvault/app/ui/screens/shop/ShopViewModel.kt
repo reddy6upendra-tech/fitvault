@@ -93,9 +93,11 @@ class ShopViewModel(
     }
 
     fun updateBudget(min: Int, max: Int) {
+        val cleanMin = min.coerceAtLeast(0)
+        val cleanMax = max.coerceAtLeast(0)
         viewModelScope.launch {
             profileRepository.updateProfileDetails { p ->
-                p.copy(budgetMin = min.coerceAtLeast(0), budgetMax = max.coerceAtLeast(min))
+                p.copy(budgetMin = cleanMin, budgetMax = cleanMax)
             }
         }
     }

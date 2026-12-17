@@ -511,7 +511,8 @@ data class SettingsUiState(
     val isCheckingUpdate: Boolean = false,
     val availableUpdate: AvailableAppUpdate? = null,
     val storageStatusMessage: String? = null,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val themeMode: String = "light"
 )
 
 class SettingsViewModel(
@@ -533,10 +534,16 @@ class SettingsViewModel(
         SettingsUiState(
             apiKeyInput = apiKeyStore.getCustomApiKey(),
             hasEffectiveKey = apiKeyStore.hasAnyApiKey(),
-            usingBuildConfigKey = apiKeyStore.hasBuildConfigKey() && apiKeyStore.getCustomApiKey().isBlank()
+            usingBuildConfigKey = apiKeyStore.hasBuildConfigKey() && apiKeyStore.getCustomApiKey().isBlank(),
+            themeMode = apiKeyStore.themeModeFlow.value
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    fun setThemeMode(mode: String) {
+        apiKeyStore.setThemeMode(mode)
+        _uiState.value = _uiState.value.copy(themeMode = mode)
+    }
 
     init {
         refreshStorageStats()
@@ -667,7 +674,7 @@ class SettingsViewModel(
     fun sendTestNotification() {
         NotificationHelper.showDailyOutfitNotification(
             context = appContext,
-            title = "Attire Morning Alert Ready",
+            title = "Crinkle Morning Alert Ready",
             body = "Your daily outfit suggestions are ready for today's weather.",
             outfitId = null
         )

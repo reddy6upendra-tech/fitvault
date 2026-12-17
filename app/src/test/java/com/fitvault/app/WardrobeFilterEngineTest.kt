@@ -128,4 +128,25 @@ class WardrobeFilterEngineTest {
         assertTrue(statuses.first { it.item.id == "top_tmrw" }.unlocksTomorrow)
         assertFalse(statuses.first { it.item.id == "top_later" }.unlocksTomorrow)
     }
+
+    @Test
+    fun `calendar-day cooldown unlocks next morning even when worn late at night`() {
+        val zone = java.time.ZoneId.systemDefault()
+        val lastNight = java.time.LocalDate.of(2026, 6, 10)
+            .atTime(22, 0)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        val thisMorning = java.time.LocalDate.of(2026, 6, 11)
+            .atTime(8, 0)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+
+        val shirt = item("t1", "TOP").copy(lastWornTimestamp = lastNight)
+        val rules = listOf(CooldownRuleEntity("TOP", 1))
+        val statuses = engine.computeCooldownStatuses(listOf(shirt), rules, thisMorning)
+        assertEquals(0, statuses.first().daysRemaining)
+        assertTrue(statuses.first().isEligible)
+    }
 }

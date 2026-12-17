@@ -44,7 +44,7 @@ object TryOnHandoffHelper {
         """.trimIndent()
     }
 
-    fun copyPromptToClipboard(context: Context, prompt: String, label: String = "Attire Try-On Prompt") {
+    fun copyPromptToClipboard(context: Context, prompt: String, label: String = "Crinkle Try-On Prompt") {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(label, prompt))
     }
@@ -116,10 +116,18 @@ object TryOnHandoffHelper {
 
         if (resolvedGemini.isNotEmpty()) {
             runCatching { context.startActivity(geminiIntent) }
-                .onFailure { context.startActivity(Intent.createChooser(shareIntent, "Open with Gemini")) }
+                .onFailure {
+                    val chooser = Intent.createChooser(shareIntent, "Open with Gemini").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(chooser)
+                }
         } else {
             runCatching {
-                context.startActivity(Intent.createChooser(shareIntent, "Share to Gemini"))
+                val chooser = Intent.createChooser(shareIntent, "Share to Gemini").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
             }.onFailure {
                 openGeminiWeb(context, prompt)
             }

@@ -209,7 +209,6 @@ class AnalyticsAndFeedbackManager(
             val body = payloadBytes.toRequestBody("text/plain; charset=utf-8".toMediaType())
             val req = Request.Builder()
                 .url(url)
-                .header("Content-Length", payloadBytes.size.toString())
                 .post(body)
                 .build()
             okHttpClient.newCall(req).execute().use { resp ->

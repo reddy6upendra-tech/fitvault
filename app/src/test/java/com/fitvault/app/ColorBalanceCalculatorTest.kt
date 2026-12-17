@@ -48,4 +48,16 @@ class ColorBalanceCalculatorTest {
         assertEquals(0, summary.avoidCount)
         assertTrue(summary.insightTip.contains("Cream"))
     }
+
+    @Test
+    fun `blank primaryColor does not falsely match best or avoid colors`() {
+        val items = listOf(item("", "#9CA3AF"))
+        val profile = UserProfileEntity(
+            bestColors = listOf("Olive"),
+            colorsToAvoid = listOf("Neon Yellow")
+        )
+        val summary = ColorBalanceCalculator.analyze(items, profile)
+        assertEquals(0, summary.avoidCount)
+        assertEquals(0, summary.undertoneMatchPercent)
+    }
 }

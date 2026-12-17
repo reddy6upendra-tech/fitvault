@@ -51,6 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitvault.app.AppConfig
 import com.fitvault.app.BuildConfig
+import com.fitvault.app.data.local.db.FitVaultDatabase
+import com.fitvault.app.data.local.storage.ImageStorageManager
+import com.fitvault.app.data.pro.ProManager
+import com.fitvault.app.data.repository.ClosetRepository
 import com.fitvault.app.ui.components.BrutalAppUpdateDialog
 import com.fitvault.app.ui.components.BrutalButton
 import com.fitvault.app.ui.components.BrutalCard
@@ -58,21 +62,71 @@ import com.fitvault.app.ui.components.BrutalStatusBadge
 import com.fitvault.app.ui.components.BrutalTagChip
 import com.fitvault.app.ui.components.BrutalTextField
 import com.fitvault.app.ui.components.BrutalTopBar
+import com.fitvault.app.ui.components.CrinkleProSheet
 import com.fitvault.app.ui.theme.BrutalColors
 import com.fitvault.app.util.PermissionHelper
+import com.fitvault.app.util.WardrobeBackupHelper
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import android.widget.Toast
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    proManager: ProManager,
+    closetRepository: ClosetRepository,
+    imageStorage: ImageStorageManager,
+    database: FitVaultDatabase,
     onOpenGuide: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val rules by viewModel.cooldownRules.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val proState by proManager.proState.collectAsStateWithLifecycle()
+    var showProSheet by remember { mutableStateOf(false) }
+
+    val restoreZipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val bundle = WardrobeBackupHelper.restoreFullFromZip(
+                        context = context,
+                        zipUri = uri,
+                        cutoutsDir = imageStorage.wardrobeDir,
+                        originalsDir = imageStorage.wardrobeDir,
+                        profileDir = imageStorage.profileDir,
+                        tryOnDir = imageStorage.tryOnCacheDir
+                    )
+                    if (bundle.items.isNotEmpty()) {
+                        closetRepository.upsertItems(bundle.items)
+                    }
+                    bundle.profile?.let { database.userProfileDao().upsert(it) }
+                    if (bundle.outfits.isNotEmpty()) {
+                        database.outfitDao().upsertAll(bundle.outfits)
+                    }
+                    bundle.wearLogs.forEach { database.wearLogDao().upsert(it) }
+                    if (bundle.cooldownRules.isNotEmpty()) {
+                        database.cooldownRuleDao().upsertAll(bundle.cooldownRules)
+                    }
+                    bundle.items.size
+                }.onSuccess { count ->
+                    Toast.makeText(context, "Restored $count garments & style data from backup!", Toast.LENGTH_SHORT).show()
+                }.onFailure { err ->
+                    Toast.makeText(context, "Restore failed: ${err.message ?: "Invalid backup"}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -123,6 +177,37 @@ fun SettingsScreen(
                 }
             }
 
+            // Appearance & Theme Mode
+            item {
+                BrutalCard(containerColor = BrutalColors.White) {
+                    Text("APPEARANCE & THEME", style = MaterialTheme.typography.titleMedium)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "Switch between Warm Linen Light and Dark Luxury Obsidian.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BrutalColors.MutedText
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "light" to "Light Editorial",
+                            "dark" to "Dark Luxury",
+                            "system" to "System"
+                        ).forEach { (mode, label) ->
+                            BrutalTagChip(
+                                label = label,
+                                selected = state.themeMode == mode,
+                                selectedColor = BrutalColors.Yellow,
+                                onClick = { viewModel.setThemeMode(mode) }
+                            )
+                        }
+                    }
+                }
+            }
+
             // Cooldown Rules Editor
             item {
                 BrutalCard(containerColor = BrutalColors.White) {
@@ -135,7 +220,11 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rules.forEach { rule ->
+                        val categoryOrder = listOf("TOP", "BOTTOM", "OUTERWEAR", "FOOTWEAR", "FULL_BODY", "ETHNIC", "ACCESSORY")
+                        val sortedRules = remember(rules) {
+                            rules.sortedWith(compareBy({ val i = categoryOrder.indexOf(it.category); if (i >= 0) i else 99 }, { it.category }))
+                        }
+                        sortedRules.forEach { rule ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -309,7 +398,7 @@ fun SettingsScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Tip: On Xiaomi, Vivo, Realme, OnePlus, or Samsung devices, set Attire Battery usage to Unrestricted in Android App Info so daily alerts trigger reliably.",
+                        text = "Tip: On Xiaomi, Vivo, Realme, OnePlus, or Samsung devices, set Crinkle Battery usage to Unrestricted in Android App Info so daily alerts trigger reliably.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = BrutalColors.MutedText
                     )
@@ -486,7 +575,88 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            // Pro Wardrobe Backup & Restore (.zip)
+            item {
+                BrutalCard(containerColor = BrutalColors.White) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("WARDROBE BACKUP (.ZIP) ★", style = MaterialTheme.typography.titleMedium)
+                        BrutalStatusBadge(
+                            text = if (proState.isPro) "PRO" else "PRO",
+                            backgroundColor = if (proState.isPro) BrutalColors.Lime else BrutalColors.Yellow
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "Export all cropped garments & tags to a single .zip file or restore on a new phone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BrutalColors.MutedText
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BrutalButton(
+                            text = "Export .zip",
+                            compact = true,
+                            containerColor = BrutalColors.Lime,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (!proState.isPro) {
+                                    showProSheet = true
+                                } else {
+                                    scope.launch {
+                                        runCatching {
+                                            val items = closetRepository.getAllItems()
+                                            val prof = database.userProfileDao().getProfile()
+                                            val outfits = database.outfitDao().getAll()
+                                            val logs = database.wearLogDao().getSince(0L)
+                                            val rules = database.cooldownRuleDao().getAll()
+                                            WardrobeBackupHelper.exportAndShareZip(
+                                                context = context,
+                                                items = items,
+                                                profile = prof,
+                                                outfits = outfits,
+                                                wearLogs = logs,
+                                                cooldownRules = rules
+                                            )
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, "Export failed: ${err.message ?: "Error"}", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                        BrutalButton(
+                            text = "Restore .zip",
+                            compact = true,
+                            containerColor = BrutalColors.Cream,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (!proState.isPro) {
+                                    showProSheet = true
+                                } else {
+                                    restoreZipLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                }
+                            }
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (showProSheet) {
+        CrinkleProSheet(
+            proManager = proManager,
+            featureHighlight = "1-Tap .zip Wardrobe Backup & Restore keeps your scanned closet safe across phones!",
+            onDismiss = { showProSheet = false }
+        )
     }
 
     val availableUpdate = state.availableUpdate

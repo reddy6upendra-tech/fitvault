@@ -11,9 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.fitvault.app.MainActivity
@@ -87,7 +85,8 @@ object NotificationHelper {
         context: Context,
         enabled: Boolean,
         hour: Int,
-        minute: Int
+        minute: Int,
+        replaceExisting: Boolean = true
     ) {
         val workManager = WorkManager.getInstance(context)
         if (!enabled) {
@@ -105,18 +104,13 @@ object NotificationHelper {
         }
         val delayMillis = Duration.between(now, target).toMillis().coerceAtLeast(60_000L)
 
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
         val request = OneTimeWorkRequestBuilder<DailyOutfitWorker>()
             .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .setConstraints(constraints)
             .build()
 
         workManager.enqueueUniqueWork(
             DAILY_WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             request
         )
     }

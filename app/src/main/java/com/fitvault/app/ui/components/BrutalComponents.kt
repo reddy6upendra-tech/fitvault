@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
@@ -683,6 +684,170 @@ fun OutfitFlatLayCollage(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+fun LookbookMagazineSpreadCard(
+    items: List<ClothingItemEntity>,
+    title: String,
+    occasion: String,
+    subtitle: String? = null,
+    wornBadge: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val swatches = remember(items) {
+        items.distinctBy { it.primaryColor }.take(4)
+    }
+    val topPiece = items.firstOrNull { it.category in listOf("TOP", "ETHNIC", "FULL_BODY", "OUTERWEAR") } ?: items.firstOrNull()
+    val bottomPiece = items.firstOrNull { it.category == "BOTTOM" && it != topPiece } ?: items.getOrNull(1)
+    val footPiece = items.firstOrNull { it.category == "FOOTWEAR" && it != topPiece && it != bottomPiece } ?: items.getOrNull(2)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(BrutalColors.Cream)
+            .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "CRINKLE  •  LOOKBOOK EDIT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BrutalColors.MutedText
+                )
+                Text(
+                    text = "TODAY'S EDIT.",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = BrutalColors.Black
+                )
+            }
+            BrutalStatusBadge(text = occasion.uppercase(), backgroundColor = BrutalColors.Yellow)
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(BrutalColors.Black.copy(alpha = 0.25f))
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Left vertical color-palette swatch rail
+            Column(
+                modifier = Modifier.width(46.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                swatches.forEach { piece ->
+                    val swatchColor = runCatching {
+                        Color(android.graphics.Color.parseColor(piece.colorHex))
+                    }.getOrElse { BrutalColors.Yellow }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(swatchColor)
+                                .border(1.dp, BrutalColors.Black.copy(alpha = 0.45f), CircleShape)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = piece.primaryColor.uppercase().take(7),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                            color = BrutalColors.MutedText,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // Right asymmetrical magazine spread frame
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(248.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(BrutalColors.White)
+                    .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(14.dp))
+                    .padding(8.dp)
+            ) {
+                val cw = maxWidth
+                val ch = maxHeight
+
+                @Composable
+                fun spreadTile(piece: ClothingItemEntity?, xFrac: Float, yFrac: Float, wFrac: Float, hFrac: Float) {
+                    if (piece == null) return
+                    val path = listOf(piece.cutoutImagePath, piece.originalImagePath).firstOrNull { File(it).exists() }
+                    Box(
+                        modifier = Modifier
+                            .offset(x = cw * xFrac, y = ch * yFrac)
+                            .size(width = cw * wFrac, height = ch * hFrac)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                            .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(10.dp))
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (path != null) {
+                            AsyncImage(
+                                model = File(path),
+                                contentDescription = piece.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(piece.name, style = MaterialTheme.typography.labelSmall, color = Color.DarkGray)
+                        }
+                    }
+                }
+
+                spreadTile(topPiece, 0.02f, 0.02f, 0.56f, 0.56f)
+                spreadTile(footPiece, 0.62f, 0.04f, 0.36f, 0.38f)
+                spreadTile(bottomPiece, 0.30f, 0.42f, 0.66f, 0.56f)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(BrutalColors.Yellow)
+                .border(1.dp, BrutalColors.Hairline, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = items.joinToString("  ·  ") { it.name.uppercase() },
+                style = MaterialTheme.typography.labelMedium,
+                color = BrutalColors.Black,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BrutalColors.MutedText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!wornBadge.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                BrutalStatusBadge(text = wornBadge, backgroundColor = BrutalColors.Lime)
+            }
+        }
     }
 }
 

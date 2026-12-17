@@ -34,7 +34,7 @@ fun BrutalAppUpdateDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "A newer Attire release is ready on GitHub${update.sizeMb?.let { " ($it MB)" } ?: ""}. Download to get the latest fixes.",
+                    text = "A newer Crinkle release is ready on GitHub${update.sizeMb?.let { " ($it MB)" } ?: ""}. Download to get the latest fixes.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 update.releaseNotes.take(3).forEach { note ->
