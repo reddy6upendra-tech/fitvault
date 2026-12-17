@@ -3,40 +3,54 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Crinkle — Pocket Wardrobe &amp; Outfit Lookbook</title>
-  <meta name="description" content="Crinkle offline wardrobe organizer and outfit planner for iPhone and Android. Snap clothes, mix and match rails, and build your daily lookbook." />
+  <title>Crinkle — Personal Wardrobe &amp; Daily Outfit Studio</title>
+  <meta name="description" content="Organize your closet offline on horizontal racks, mix and match daily outfits on rails, and log your lookbook — iPhone &amp; Android." />
+  <meta name="theme-color" content="#FAF7F2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Crinkle" />
-  <meta name="theme-color" content="#181512" />
   <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="../assets/icon-192.png" />
   <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="app.css" />
+  <!-- TensorFlow.js + TFLite WebAssembly Runtime for fitvault_fashion_v4_dyn.tflite -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-tflite@0.0.1-alpha.10/dist/tf-tflite.min.js"></script>
+  <script defer src="ml.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
-      <div class="topbar-title serif" id="topbar-title">CRINKLE</div>
-      <div class="topbar-sub" id="topbar-sub">Offline Editorial Wardrobe</div>
+      <div class="topbar-title serif" id="topbar-title">TODAY'S FIT</div>
+      <div class="topbar-sub" id="topbar-sub">Loading wardrobe...</div>
     </div>
-    <button id="topbar-action" class="pill sage" style="display:none;" type="button">+ Add</button>
+    <div id="topbar-action"></div>
   </header>
 
-  <main class="container" id="app-root"></main>
+  <main id="app-root" class="container"></main>
+  <div id="modal-root"></div>
 
-  <nav class="bottom-nav" aria-label="Primary Navigation">
-    <button class="nav-tab active" data-tab="fit" type="button"><span>✨</span><span>FIT</span></button>
-    <button class="nav-tab" data-tab="closet" type="button"><span>🧥</span><span>CLOSET</span></button>
-    <button class="nav-tab" data-tab="log" type="button"><span>📅</span><span>LOG</span></button>
-    <button class="nav-tab" data-tab="studio" type="button"><span>⚙️</span><span>STUDIO</span></button>
+  <nav class="bottom-nav" aria-label="Primary">
+    <button class="nav-tab active" data-tab="fit" type="button">
+      <span>✦</span><span>FIT</span>
+    </button>
+    <button class="nav-tab" data-tab="closet" type="button">
+      <span>🧥</span><span>CLOSET</span>
+    </button>
+    <button class="nav-tab" data-tab="log" type="button">
+      <span>📅</span><span>LOG</span>
+    </button>
+    <button class="nav-tab" data-tab="studio" type="button">
+      <span>🎛</span><span>STUDIO</span>
+    </button>
   </nav>
 
-  <input id="photo-picker" type="file" accept="image/*" multiple style="display:none;" />
-  <input id="json-restore-picker" type="file" accept="application/json" style="display:none;" />
-
-  <script src="app.js"></script>
+  <input id="photo-picker" type="file" accept="image/*" multiple hidden />
+  <input id="camera-picker" type="file" accept="image/*" capture="environment" hidden />
+  <input id="json-restore-picker" type="file" accept="application/json" hidden />
 </body>
 </html>

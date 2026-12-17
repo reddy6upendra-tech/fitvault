@@ -27,12 +27,7 @@
     <div id="checkout-view" class="card">
       <span class="pill champagne">Offline Pro • Zero Account Needed</span>
       <h1 style="font-size: 2rem; margin: 10px 0 6px;">Unlock Crinkle Pro</h1>
-      <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Unlimited Saved Looks, Closet Gap Calculator, Trip Capsule, Wear Insights &amp; .zip Backup.</p>
-
-      <div class="curr-toggle">
-        <button id="btn-inr" class="btn sm white" type="button">🇮🇳 India (INR ₹)</button>
-        <button id="btn-usd" class="btn sm white" type="button">🌍 Global (USD $)</button>
-      </div>
+      <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Cost-Per-Wear &amp; Unworn Insights, Unlimited Saved Looks &amp; JSON Backup.</p>
 
       <div id="plans-list"></div>
 
@@ -71,7 +66,10 @@
     const uid = params.get("uid") || localStorage.getItem("crinkle_uid") || ("web_" + Math.random().toString(36).slice(2, 10));
     localStorage.setItem("crinkle_uid", uid);
 
-    let currency = (params.get("currency") || (Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Kolkata" ? "INR" : "USD")).toUpperCase();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const lang = (navigator.language || "").toUpperCase();
+    const detectedIndia = tz === "Asia/Kolkata" || tz === "Asia/Calcutta" || lang.endsWith("-IN");
+    let currency = (params.get("currency") || (detectedIndia ? "INR" : "USD")).toUpperCase();
     if (currency !== "INR") currency = "USD";
     let selectedPlan = params.get("plan") || "yearly";
 
@@ -89,8 +87,6 @@
     };
 
     function renderPlans() {
-      document.getElementById("btn-inr").className = "btn sm " + (currency === "INR" ? "sage" : "white");
-      document.getElementById("btn-usd").className = "btn sm " + (currency === "USD" ? "sage" : "white");
       const list = document.getElementById("plans-list");
       list.innerHTML = PRICING[currency].map(p => `
         <div class="plan-row ${selectedPlan === p.key ? "selected" : ""}" onclick="window.__pickPlan('${p.key}')">
@@ -100,15 +96,13 @@
       `).join("");
     }
     window.__pickPlan = (k) => { selectedPlan = k; renderPlans(); };
-    document.getElementById("btn-inr").onclick = () => { currency = "INR"; renderPlans(); };
-    document.getElementById("btn-usd").onclick = () => { currency = "USD"; renderPlans(); };
     renderPlans();
 
     document.getElementById("pay-dodo-btn").onclick = () => {
       const base = (DODO_LINKS[currency] && DODO_LINKS[currency][selectedPlan]) || "";
       if (!base || base.includes("REPLACE_")) {
         document.getElementById("config-note").textContent =
-          "Setup note: Add your Dodo Payments product links in docs/pro.html (DODO_LINKS) to go live.";
+          "Online checkout is currently being finalized. If you have an activation code, enter it in Studio → Crinkle Pro.";
         return;
       }
       const sep = base.includes("?") ? "&" : "?";
@@ -130,12 +124,14 @@
             const box = document.getElementById("code-box");
             box.textContent = data.code;
             box.style.display = "block";
+            const isPwa = uid.startsWith("pwa_");
+            const webUnlockUrl = `app/index.html?unlock=${encodeURIComponent(data.code)}`;
             const deepLink = `crinkle://unlock?code=${encodeURIComponent(data.code)}&plan=${encodeURIComponent(data.plan || selectedPlan)}&exp=${data.expiresAtMs || 0}`;
             const btn = document.getElementById("open-app-btn");
-            btn.href = deepLink;
+            btn.href = isPwa ? webUnlockUrl : deepLink;
             btn.style.display = "inline-flex";
             localStorage.setItem("crinkle_pro_code", data.code);
-            setTimeout(() => { window.location.href = deepLink; }, 800);
+            setTimeout(() => { window.location.href = isPwa ? webUnlockUrl : deepLink; }, 800);
           } else {
             document.getElementById("verify-title").textContent = "Verification Pending";
             document.getElementById("verify-sub").textContent = data.error || "Please wait a moment and refresh this page.";

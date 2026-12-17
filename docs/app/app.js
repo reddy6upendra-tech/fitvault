@@ -1,29 +1,61 @@
-/* Crinkle PWA — Offline-First Wardrobe & Mix-and-Match Studio */
+/* Crinkle 1:1 Web App (PWA) — Real TFLite ML + Exact Editorial Android UI & Pro Suite */
 (() => {
   "use strict";
 
   const APPS_SCRIPT_URL =
     "https://script.google.com/macros/s/AKfycbzydw6LyW8-oEAqZhmrf1qCNcgXQ2xfxz9bXQ8MY6Buveg9r2uXUBVaKTY-4X3e3yvT/exec";
-  const DB_NAME = "crinkle_pwa_db";
+  const DB_NAME = "crinkle_pwa_v2";
   const DB_VERSION = 1;
-  const CATEGORIES = ["TOP", "BOTTOM", "FOOTWEAR", "OUTERWEAR", "FULL_BODY"];
+  const CATEGORIES = ["TOP", "BOTTOM", "OUTERWEAR", "FOOTWEAR", "ETHNIC", "FULL_BODY", "ACCESSORY"];
+  const OCCASIONS = [
+    "College Daily",
+    "Casual Outing",
+    "Date / Evening",
+    "Office / Smart",
+    "Gym / Travel",
+    "Festive / Ethnic"
+  ];
+  const DEFAULT_COOLDOWNS = {
+    TOP: 3,
+    BOTTOM: 2,
+    OUTERWEAR: 2,
+    FOOTWEAR: 1,
+    FULL_BODY: 4,
+    ETHNIC: 5,
+    ACCESSORY: 1
+  };
 
   const state = {
     tab: "fit",
+    studioSub: "home", // home | dna | gap | trip | cooldowns | backup
     logSub: "lookbook",
-    vibe: "All",
+    occasion: "College Daily",
+    includeCooldown: false,
     closetFilter: "ALL",
     closetSearch: "",
     items: [],
     logs: [],
     planner: {},
+    cooldowns: { ...DEFAULT_COOLDOWNS },
+    profile: {
+      styleGender: "Men",
+      skinTone: "Medium Warm",
+      undertone: "Warm / Olive",
+      bodyType: "Balanced",
+      aesthetics: ["Old Money", "Minimalist"]
+    },
     railIdx: { TOP: 0, BOTTOM: 0, FOOTWEAR: 0 },
     dark: localStorage.getItem("crinkle_dark") === "1",
     uid: localStorage.getItem("crinkle_uid") || ("pwa_" + Math.random().toString(36).slice(2, 10)),
     proCode: localStorage.getItem("crinkle_pro_code") || "",
     deferredPrompt: null,
     rating: 5,
-    feedbackMsg: ""
+    feedbackMsg: "",
+    scanningProgress: null,
+    modal: null, // { type: 'pro' | 'detail' | 'tryon', data: ... }
+    tripDays: 4,
+    tripClimate: "Moderate",
+    tripOccasion: "Casual & Smart"
   };
   localStorage.setItem("crinkle_uid", state.uid);
 
@@ -34,6 +66,12 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+
+  function isIndiaCountry() {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const lang = (navigator.language || "").toUpperCase();
+    return tz === "Asia/Kolkata" || tz === "Asia/Calcutta" || lang.endsWith("-IN");
+  }
 
   function isPro() {
     return Boolean(state.proCode && state.proCode.trim().length >= 4);
@@ -51,9 +89,7 @@
     el.textContent = msg;
     el.style.opacity = "1";
     clearTimeout(el._t);
-    el._t = setTimeout(() => {
-      el.style.opacity = "0";
-    }, 2600);
+    el._t = setTimeout(() => { el.style.opacity = "0"; }, 2600);
   }
 
   /* ---------- IndexedDB ---------- */
@@ -75,8 +111,7 @@
   async function idbGetAll(store) {
     const db = await openDB();
     return new Promise((res, rej) => {
-      const tx = db.transaction(store, "readonly");
-      const req = tx.objectStore(store).getAll();
+      const req = db.transaction(store, "readonly").objectStore(store).getAll();
       req.onsuccess = () => res(req.result || []);
       req.onerror = () => rej(req.error);
     });
@@ -85,8 +120,7 @@
   async function idbGet(store, key) {
     const db = await openDB();
     return new Promise((res, rej) => {
-      const tx = db.transaction(store, "readonly");
-      const req = tx.objectStore(store).get(key);
+      const req = db.transaction(store, "readonly").objectStore(store).get(key);
       req.onsuccess = () => res(req.result);
       req.onerror = () => rej(req.error);
     });
@@ -112,8 +146,8 @@
     });
   }
 
-  /* ---------- Demo Starter Wardrobe (Drawn Cleanly on Canvas) ---------- */
-  function makeStarterGarmentPng(kind, fillHex, accentHex) {
+  /* ---------- Starter Wardrobe ---------- */
+  function makeStarterPng(kind, fillHex, accentHex) {
     const c = document.createElement("canvas");
     c.width = 320;
     c.height = 360;
@@ -126,44 +160,24 @@
 
     if (kind === "TOP") {
       ctx.beginPath();
-      ctx.moveTo(95, 70);
-      ctx.lineTo(130, 58);
-      ctx.quadraticCurveTo(160, 82, 190, 58);
-      ctx.lineTo(225, 70);
-      ctx.lineTo(275, 130);
-      ctx.lineTo(240, 165);
-      ctx.lineTo(220, 145);
-      ctx.lineTo(220, 300);
-      ctx.lineTo(100, 300);
-      ctx.lineTo(100, 145);
-      ctx.lineTo(80, 165);
-      ctx.lineTo(45, 130);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(148, 86, 24, 10);
+      ctx.moveTo(95, 70); ctx.lineTo(130, 58); ctx.quadraticCurveTo(160, 82, 190, 58);
+      ctx.lineTo(225, 70); ctx.lineTo(275, 130); ctx.lineTo(240, 165);
+      ctx.lineTo(220, 145); ctx.lineTo(220, 300); ctx.lineTo(100, 300);
+      ctx.lineTo(100, 145); ctx.lineTo(80, 165); ctx.lineTo(45, 130);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = accentHex; ctx.fillRect(148, 86, 24, 10);
     } else if (kind === "BOTTOM") {
       ctx.beginPath();
-      ctx.moveTo(96, 54);
-      ctx.lineTo(224, 54);
-      ctx.lineTo(238, 310);
-      ctx.lineTo(176, 310);
-      ctx.lineTo(160, 158);
-      ctx.lineTo(144, 310);
-      ctx.lineTo(82, 310);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(96, 54); ctx.lineTo(224, 54); ctx.lineTo(238, 310);
+      ctx.lineTo(176, 310); ctx.lineTo(160, 158); ctx.lineTo(144, 310); ctx.lineTo(82, 310);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.roundRect(56, 175, 92, 90, 22);
       ctx.roundRect(172, 175, 92, 90, 22);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
       ctx.fillStyle = accentHex;
-      ctx.fillRect(64, 245, 76, 12);
-      ctx.fillRect(180, 245, 76, 12);
+      ctx.fillRect(64, 245, 76, 12); ctx.fillRect(180, 245, 76, 12);
     }
     return c.toDataURL("image/png");
   }
@@ -171,176 +185,108 @@
   async function seedIfEmpty() {
     const seeded = await idbGet("meta", "seeded");
     if (seeded) return;
+    const now = Date.now();
     const starters = [
-      { id: "demo_1", title: "Ivory Oxford Shirt", category: "TOP", colorName: "Ivory", colorHex: "#EFE9DC", vibe: "Smart", status: "CLEAN", wearCount: 2, price: 1800, dataUrl: makeStarterGarmentPng("TOP", "#EFE9DC", "#C8B89A") },
-      { id: "demo_2", title: "Sage Relaxed Tee", category: "TOP", colorName: "Sage", colorHex: "#9CAF96", vibe: "Casual", status: "CLEAN", wearCount: 3, price: 900, dataUrl: makeStarterGarmentPng("TOP", "#9CAF96", "#6D8067") },
-      { id: "demo_3", title: "Espresso Knit Polo", category: "TOP", colorName: "Espresso", colorHex: "#4B362A", vibe: "Minimal", status: "CLEAN", wearCount: 1, price: 2100, dataUrl: makeStarterGarmentPng("TOP", "#4B362A", "#D8C3A5") },
-      { id: "demo_4", title: "Charcoal Pleated Trousers", category: "BOTTOM", colorName: "Charcoal", colorHex: "#2F2E2D", vibe: "Smart", status: "CLEAN", wearCount: 4, price: 2600, dataUrl: makeStarterGarmentPng("BOTTOM", "#2F2E2D", "#181512") },
-      { id: "demo_5", title: "Indigo Straight Denim", category: "BOTTOM", colorName: "Navy", colorHex: "#2E4365", vibe: "Casual", status: "CLEAN", wearCount: 5, price: 2400, dataUrl: makeStarterGarmentPng("BOTTOM", "#2E4365", "#1E2D45") },
-      { id: "demo_6", title: "Crisp White Sneakers", category: "FOOTWEAR", colorName: "White", colorHex: "#F4F2EE", vibe: "Casual", status: "CLEAN", wearCount: 6, price: 3200, dataUrl: makeStarterGarmentPng("FOOTWEAR", "#F4F2EE", "#D5CEC2") },
-      { id: "demo_7", title: "Sand Suede Loafers", category: "FOOTWEAR", colorName: "Beige", colorHex: "#C7B293", vibe: "Smart", status: "CLEAN", wearCount: 2, price: 3500, dataUrl: makeStarterGarmentPng("FOOTWEAR", "#C7B293", "#6B563E") }
+      { id: "demo_1", name: "Cream Casual Shirt", category: "TOP", subCategory: "Casual Shirt", primaryColor: "Cream", primaryColorHex: "#EDE2CA", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", status: "CLEAN", wearCount: 2, lastWornAt: 0, price: 1800, createdAt: now, dataUrl: makeStarterPng("TOP", "#EDE2CA", "#B59D72") },
+      { id: "demo_2", name: "Sage T-Shirt", category: "TOP", subCategory: "T-Shirt", primaryColor: "Sage", primaryColorHex: "#8C9C79", formality: "CASUAL", fabricWeight: "LIGHT_SUMMER", status: "CLEAN", wearCount: 3, lastWornAt: 0, price: 900, createdAt: now, dataUrl: makeStarterPng("TOP", "#8C9C79", "#556B2F") },
+      { id: "demo_3", name: "Espresso Polo Shirt", category: "TOP", subCategory: "Polo Shirt", primaryColor: "Espresso", primaryColorHex: "#3E2723", formality: "SMART_CASUAL", fabricWeight: "LIGHT_SUMMER", status: "CLEAN", wearCount: 1, lastWornAt: 0, price: 2100, createdAt: now, dataUrl: makeStarterPng("TOP", "#3E2723", "#D2B996") },
+      { id: "demo_4", name: "Charcoal Trousers", category: "BOTTOM", subCategory: "Trousers", primaryColor: "Charcoal", primaryColorHex: "#374151", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", status: "CLEAN", wearCount: 4, lastWornAt: 0, price: 2600, createdAt: now, dataUrl: makeStarterPng("BOTTOM", "#374151", "#171717") },
+      { id: "demo_5", name: "Denim Blue Denim Jeans", category: "BOTTOM", subCategory: "Denim Jeans", primaryColor: "Denim Blue", primaryColorHex: "#3B6091", formality: "COLLEGE_DAILY", fabricWeight: "ALL_SEASON", status: "CLEAN", wearCount: 5, lastWornAt: 0, price: 2400, createdAt: now, dataUrl: makeStarterPng("BOTTOM", "#3B6091", "#1D3256") },
+      { id: "demo_6", name: "White Sneakers", category: "FOOTWEAR", subCategory: "Sneakers", primaryColor: "White", primaryColorHex: "#F4F4F5", formality: "CASUAL", fabricWeight: "ALL_SEASON", status: "CLEAN", wearCount: 6, lastWornAt: 0, price: 3200, createdAt: now, dataUrl: makeStarterPng("FOOTWEAR", "#F4F4F5", "#C2C7D0") },
+      { id: "demo_7", name: "Beige Casual Shoes", category: "FOOTWEAR", subCategory: "Casual Shoes", primaryColor: "Beige", primaryColorHex: "#D2B996", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", status: "CLEAN", wearCount: 2, lastWornAt: 0, price: 3500, createdAt: now, dataUrl: makeStarterPng("FOOTWEAR", "#D2B996", "#6F4934") }
     ];
     for (const item of starters) await idbPut("items", item);
     await idbPut("meta", { key: "seeded", value: true });
   }
 
-  /* ---------- Color & Image Processing ---------- */
-  function rgbToNamedColor(r, g, b) {
-    const max = Math.max(r, g, b) / 255;
-    const min = Math.min(r, g, b) / 255;
-    const l = (max + min) / 2;
-    const d = max - min;
-    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-    let h = 0;
-    if (d !== 0) {
-      if (max === r / 255) h = ((g - b) / 255 / d + (g < b ? 6 : 0)) * 60;
-      else if (max === g / 255) h = ((b - r) / 255 / d + 2) * 60;
-      else h = ((r - g) / 255 / d + 4) * 60;
-    }
-    const hex =
-      "#" +
-      [r, g, b]
-        .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0"))
-        .join("");
-
-    if (l < 0.16) return { name: "Black", hex };
-    if (l > 0.88 && s < 0.18) return { name: "White", hex };
-    if (s < 0.14) return { name: l < 0.4 ? "Charcoal" : l < 0.7 ? "Grey" : "Ivory", hex };
-    if (h < 20 || h >= 340) return { name: l < 0.35 ? "Burgundy" : "Coral", hex };
-    if (h < 48) return { name: l < 0.38 ? "Espresso" : l > 0.72 ? "Beige" : "Camel", hex };
-    if (h < 70) return { name: "Sand", hex };
-    if (h < 165) return { name: s < 0.35 ? "Sage" : "Olive", hex };
-    if (h < 255) return { name: l < 0.35 ? "Navy" : "Blue", hex };
-    return { name: "Plum", hex };
-  }
-
-  function inferCategoryFromFile(file, width, height) {
-    const name = (file.name || "").toLowerCase();
-    if (/shoe|sneaker|boot|loafer|sandal|heel|slipper/.test(name)) return "FOOTWEAR";
-    if (/pant|jean|trouser|short|skirt|chino|cargo/.test(name)) return "BOTTOM";
-    if (/jacket|coat|blazer|hoodie|cardigan/.test(name)) return "OUTERWEAR";
-    if (/dress|jumpsuit|kurta|suit/.test(name)) return "FULL_BODY";
-    const ratio = height / Math.max(1, width);
-    if (ratio > 1.38) return "BOTTOM";
-    if (ratio < 0.85) return "FOOTWEAR";
-    return "TOP";
-  }
-
-  async function processUploadedFiles(fileList) {
+  /* ---------- ML Upload Handler ---------- */
+  async function handlePhotoUpload(fileList) {
     const files = Array.from(fileList || []).slice(0, 15);
     if (!files.length) return;
+    state.scanningProgress = `Loading TFLite model (0/${files.length})...`;
+    render();
     let added = 0;
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      state.scanningProgress = `Analyzing item ${i + 1} of ${files.length} with Crinkle ML...`;
+      render();
       try {
-        const url = URL.createObjectURL(file);
-        const img = await new Promise((res, rej) => {
-          const i = new Image();
-          i.onload = () => res(i);
-          i.onerror = rej;
-          i.src = url;
-        });
-        const maxDim = 560;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const w = Math.max(40, Math.round(img.width * scale));
-        const h = Math.max(40, Math.round(img.height * scale));
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext("2d");
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-
-        // Center-box color average (ignores white background edges)
-        const sx = Math.floor(w * 0.28);
-        const sy = Math.floor(h * 0.28);
-        const sw = Math.max(8, Math.floor(w * 0.44));
-        const sh = Math.max(8, Math.floor(h * 0.44));
-        const data = ctx.getImageData(sx, sy, sw, sh).data;
-        let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
-        for (let i = 0; i < data.length; i += 16) {
-          const r = data[i], g = data[i + 1], b = data[i + 2];
-          if (r > 244 && g > 244 && b > 244) continue;
-          rSum += r; gSum += g; bSum += b; cnt++;
-        }
-        const color = cnt > 0
-          ? rgbToNamedColor(rSum / cnt, gSum / cnt, bSum / cnt)
-          : { name: "Neutral", hex: "#CFC7B8" };
-
-        const cat = inferCategoryFromFile(file, img.width, img.height);
-        const labelMap = {
-          TOP: "Top",
-          BOTTOM: "Bottom",
-          FOOTWEAR: "Footwear",
-          OUTERWEAR: "Outerwear",
-          FULL_BODY: "Full Outfit"
-        };
+        const res = await window.CrinkleML.analyzeGarmentFile(files[i]);
         const item = {
           id: "it_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          title: `${color.name} ${labelMap[cat]}`,
-          category: cat,
-          colorName: color.name,
-          colorHex: color.hex,
-          vibe: "Casual",
+          name: res.name,
+          category: res.category,
+          subCategory: res.subCategory,
+          primaryColor: res.primaryColor,
+          primaryColorHex: res.primaryColorHex,
+          pattern: res.pattern,
+          fabricWeight: res.fabricWeight,
+          formality: res.formality,
           status: "CLEAN",
           wearCount: 0,
+          lastWornAt: 0,
           price: 1500,
-          dataUrl: c.toDataURL("image/jpeg", 0.84)
+          createdAt: Date.now(),
+          dataUrl: res.dataUrl
         };
         await idbPut("items", item);
         added++;
-      } catch (_) {
-        // skip unreadable file
+      } catch (e) {
+        console.warn("Failed garment import:", e);
       }
     }
+    state.scanningProgress = null;
     state.items = await idbGetAll("items");
     render();
-    showToast(`Added ${added} item${added === 1 ? "" : "s"} to Closet`);
+    const mlTag = window.CrinkleML.getStatus() === "ready" ? " (TFLite Neural ML)" : " (Lab Color + Geometry)";
+    showToast(`Imported ${added} garment${added === 1 ? "" : "s"}${mlTag}`);
   }
 
-  /* ---------- Helpers ---------- */
-  function cleanItemsByCat(cat) {
-    const matches = state.items.filter((it) => {
-      if (it.status !== "CLEAN") return false;
-      if (cat === "TOP") return it.category === "TOP" || it.category === "OUTERWEAR";
-      return it.category === cat;
+  /* ---------- Cooldown & Rail Filtering ---------- */
+  function isItemEligible(item) {
+    if (item.status !== "CLEAN") return false;
+    if (state.includeCooldown) return true;
+    const days = state.cooldowns[item.category] ?? 2;
+    if (!item.lastWornAt || days <= 0) return true;
+    const elapsedDays = (Date.now() - item.lastWornAt) / (1000 * 60 * 60 * 24);
+    return elapsedDays >= days;
+  }
+
+  function railItemsFor(railType) {
+    return state.items.filter((it) => {
+      if (!isItemEligible(it)) return false;
+      if (railType === "TOP") return ["TOP", "ETHNIC", "FULL_BODY", "OUTERWEAR"].includes(it.category);
+      return it.category === railType;
     });
-    if (state.vibe === "All") return matches;
-    const vibeFiltered = matches.filter((it) => it.vibe === state.vibe);
-    return vibeFiltered.length ? vibeFiltered : matches;
   }
 
-  function currentSelectedLook() {
-    const tops = cleanItemsByCat("TOP");
-    const bottoms = cleanItemsByCat("BOTTOM");
-    const shoes = cleanItemsByCat("FOOTWEAR");
-    const t = tops.length ? tops[state.railIdx.TOP % tops.length] : null;
-    const b = bottoms.length ? bottoms[state.railIdx.BOTTOM % bottoms.length] : null;
-    const f = shoes.length ? shoes[state.railIdx.FOOTWEAR % shoes.length] : null;
-    return { top: t, bottom: b, footwear: f };
+  function currentCombo() {
+    const tops = railItemsFor("TOP");
+    const bots = railItemsFor("BOTTOM");
+    const shoes = railItemsFor("FOOTWEAR");
+    const top = tops.length ? tops[state.railIdx.TOP % tops.length] : null;
+    const bot = (top && top.category === "FULL_BODY") ? null : (bots.length ? bots[state.railIdx.BOTTOM % bots.length] : null);
+    const foot = shoes.length ? shoes[state.railIdx.FOOTWEAR % shoes.length] : null;
+    return [top, bot, foot].filter(Boolean);
   }
 
-  async function wearTodayCurrentLook() {
-    const { top, bottom, footwear } = currentSelectedLook();
-    const pieces = [top, bottom, footwear].filter(Boolean);
-    if (!pieces.length) {
-      showToast("Add clean clothes in Closet first");
-      return;
-    }
+  async function wearToday() {
+    const pieces = currentCombo();
+    if (!pieces.length) return showToast("Add clean clothes in Closet first");
+    const now = Date.now();
     for (const p of pieces) {
       p.wearCount = (p.wearCount || 0) + 1;
+      p.lastWornAt = now;
       await idbPut("items", p);
     }
     const logEntry = {
-      id: "log_" + Date.now(),
+      id: "log_" + now,
       date: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }),
-      vibe: state.vibe === "All" ? "Daily Editorial" : state.vibe,
+      occasion: state.occasion,
       items: pieces.map((p) => ({
         id: p.id,
-        title: p.title,
+        name: p.name,
         category: p.category,
-        colorHex: p.colorHex,
+        primaryColorHex: p.primaryColorHex,
         dataUrl: p.dataUrl
       }))
     };
@@ -353,25 +299,18 @@
     showToast("Logged today's look!");
   }
 
-  async function shareLookCard(itemsList, subtitle) {
-    const pieces = itemsList.filter(Boolean);
-    if (!pieces.length) return showToast("Nothing to share yet");
+  async function shareLookCard(pieces, subtitle) {
+    if (!pieces.length) return showToast("Nothing to share");
     const c = document.createElement("canvas");
-    c.width = 900;
-    c.height = 1125;
+    c.width = 900; c.height = 1125;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#FAF7F2";
-    ctx.fillRect(0, 0, 900, 1125);
-    ctx.strokeStyle = "#DAD1C3";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(28, 28, 844, 1069);
+    ctx.fillStyle = "#FAF7F2"; ctx.fillRect(0, 0, 900, 1125);
+    ctx.strokeStyle = "#DAD1C3"; ctx.lineWidth = 3; ctx.strokeRect(28, 28, 844, 1069);
 
-    ctx.fillStyle = "#181512";
-    ctx.font = "700 44px Georgia, serif";
+    ctx.fillStyle = "#181512"; ctx.font = "700 44px Georgia, serif";
     ctx.fillText("CRINKLE LOOKBOOK", 56, 94);
-    ctx.fillStyle = "#6B6257";
-    ctx.font = "600 22px sans-serif";
-    ctx.fillText(subtitle || "Daily Capsule Mix & Match", 56, 130);
+    ctx.fillStyle = "#6B6257"; ctx.font = "600 22px sans-serif";
+    ctx.fillText(subtitle || state.occasion, 56, 130);
 
     const boxes = [
       { x: 160, y: 185, w: 380, h: 360 },
@@ -380,10 +319,8 @@
     ];
     for (let i = 0; i < Math.min(3, pieces.length); i++) {
       const box = boxes[i];
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(box.x, box.y, box.w, box.h);
-      ctx.strokeStyle = "#DAD1C3";
-      ctx.strokeRect(box.x, box.y, box.w, box.h);
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = "#DAD1C3"; ctx.strokeRect(box.x, box.y, box.w, box.h);
       const im = await new Promise((res) => {
         const img = new Image();
         img.onload = () => res(img);
@@ -392,128 +329,104 @@
       });
       if (im) {
         const ratio = Math.min((box.w - 24) / im.width, (box.h - 24) / im.height);
-        const dw = im.width * ratio;
-        const dh = im.height * ratio;
-        ctx.drawImage(im, box.x + (box.w - dw) / 2, box.y + (box.h - dh) / 2, dw, dh);
+        ctx.drawImage(im, box.x + (box.w - im.width * ratio) / 2, box.y + (box.h - im.height * ratio) / 2, im.width * ratio, im.height * ratio);
       }
     }
-
-    ctx.fillStyle = "#181512";
-    ctx.font = "600 22px sans-serif";
-    ctx.fillText(pieces.map((p) => p.title).join("  •  "), 56, 1045);
-    ctx.fillStyle = "#6B6257";
-    ctx.font = "500 18px sans-serif";
-    ctx.fillText("crinkle.app — 100% Private Digital Closet", 56, 1076);
+    ctx.fillStyle = "#181512"; ctx.font = "600 22px sans-serif";
+    ctx.fillText(pieces.map((p) => p.name).join("  •  "), 56, 1045);
+    ctx.fillStyle = "#6B6257"; ctx.font = "500 18px sans-serif";
+    ctx.fillText("Crinkle — 100% Private Pocket Wardrobe", 56, 1076);
 
     const blob = await new Promise((res) => c.toBlob(res, "image/png"));
     const file = new File([blob], "crinkle-lookbook.png", { type: "image/png" });
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: "My Crinkle Look",
-          text: "Styled in Crinkle — private pocket wardrobe",
-          files: [file]
-        });
-        return;
-      } catch (_) {
-        // fallback to download
-      }
+      try { await navigator.share({ title: "My Crinkle Look", files: [file] }); return; } catch (_) {}
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "crinkle-lookbook.png";
     a.click();
-    showToast("Lookbook card downloaded");
+    showToast("Lookbook PNG saved");
   }
 
-  /* ---------- Install Banner Helper ---------- */
+  /* ---------- Render Tabs (1:1 Android) ---------- */
   function renderInstallBanner() {
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
     if (isStandalone) return "";
-    const ua = navigator.userAgent || "";
-    const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") && !window.MSStream;
     if (isIOS) {
-      return `
-        <div class="install-banner">
-          <div><strong>Install on iPhone:</strong> Tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong> to keep your closet saved permanently offline.</div>
-        </div>
-      `;
+      return `<div class="install-banner"><div><strong>Install on iPhone:</strong> Tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong> to keep your wardrobe saved offline.</div></div>`;
     }
     if (state.deferredPrompt) {
-      return `
-        <div class="install-banner">
-          <div><strong>Install Crinkle App</strong> for instant offline home-screen access.</div>
-          <button class="pill sage" id="btn-install-pwa">Install</button>
-        </div>
-      `;
+      return `<div class="install-banner"><div><strong>Install Crinkle App</strong> for instant home-screen launch.</div><button class="pill sage" id="btn-install-pwa">Install</button></div>`;
     }
     return "";
   }
 
-  /* ---------- Render Tabs ---------- */
   function renderFitTab() {
-    const vibes = ["All", "Casual", "Smart", "Minimal"];
-    const tops = cleanItemsByCat("TOP");
-    const bottoms = cleanItemsByCat("BOTTOM");
-    const shoes = cleanItemsByCat("FOOTWEAR");
+    const tops = railItemsFor("TOP");
+    const bottoms = railItemsFor("BOTTOM");
+    const shoes = railItemsFor("FOOTWEAR");
+    const selectedTop = tops.length ? tops[state.railIdx.TOP % tops.length] : null;
+    const hideBottom = selectedTop && selectedTop.category === "FULL_BODY";
+    const combo = currentCombo();
 
-    const buildRail = (label, cat, list) => {
+    const buildRail = (label, railKey, list) => {
       if (!list.length) {
-        return `
-          <div class="rail-wrap">
-            <div class="rail-head"><span>${label}</span><span>0 clean</span></div>
-            <div class="card" style="text-align:center;color:var(--muted);font-size:0.86rem">
-              No clean ${label.toLowerCase()} yet. Add one in Closet.
-            </div>
-          </div>`;
+        return `<div class="rail-wrap"><div class="rail-head"><span>${label}</span><span>0 ready</span></div><div class="card" style="text-align:center;color:var(--muted);font-size:0.84rem">No eligible ${label.toLowerCase()} ready.</div></div>`;
       }
-      const idx = state.railIdx[cat] % list.length;
-      const cards = list
-        .map(
-          (it, i) => `
-          <div class="rail-item" data-rail-cat="${cat}" data-rail-i="${i}" style="${i === idx ? "border-width:2px" : "opacity:0.82"}">
-            <div class="rail-img-box"><img src="${it.dataUrl}" alt="${esc(it.title)}"></div>
-            <div style="font-weight:700;font-size:0.88rem">${esc(it.title)}</div>
-            <div style="font-size:0.74rem;color:var(--muted)">${esc(it.colorName)} • ${it.wearCount || 0}x worn</div>
-          </div>`
-        )
-        .join("");
-
+      const idx = state.railIdx[railKey] % list.length;
       return `
         <div class="rail-wrap">
-          <div class="rail-head">
-            <span>${label}</span>
-            <span>${idx + 1} / ${list.length} • Tap or swipe</span>
+          <div class="rail-head"><span>${label} • ${idx + 1} / ${list.length}</span><span>&lt; SWIPE &gt;</span></div>
+          <div class="rail-track">
+            ${list.map((p, i) => `
+              <div class="rail-item ${i === idx ? "" : "dim"}" data-rail-key="${railKey}" data-rail-i="${i}">
+                <div class="rail-img-box"><img src="${p.dataUrl}" alt="${esc(p.name)}"></div>
+                <div style="font-weight:700;font-size:0.88rem">${esc(p.name)}</div>
+                <div style="font-size:0.74rem;color:var(--muted)">${esc(p.primaryColor)} • ${p.wearCount || 0}x worn</div>
+              </div>
+            `).join("")}
           </div>
-          <div class="rail-track" data-track="${cat}">${cards}</div>
         </div>`;
     };
 
     return `
       ${renderInstallBanner()}
-      <div class="chips-row">
-        ${vibes
-          .map((v) => `<button class="pill ${state.vibe === v ? "active" : ""}" data-vibe="${v}">${v}</button>`)
-          .join("")}
+      <div class="card">
+        <div class="section-head" style="margin-bottom:8px">Occasion</div>
+        <div class="chips-row">
+          ${OCCASIONS.map((o) => `<button class="pill ${state.occasion === o ? "active" : ""}" data-occ="${esc(o)}">${esc(o)}</button>`).join("")}
+        </div>
+        <div class="switch-row" style="margin-top:10px">
+          <span style="font-weight:600;font-size:0.86rem">Include cooldown items</span>
+          <button class="switch-btn ${state.includeCooldown ? "on" : ""}" id="btn-cooldown-toggle" type="button" aria-label="Include cooldown items">
+            <span class="switch-knob"></span>
+          </button>
+        </div>
       </div>
-      ${buildRail("TOPS", "TOP", tops)}
-      ${buildRail("BOTTOMS", "BOTTOM", bottoms)}
-      ${buildRail("FOOTWEAR", "FOOTWEAR", shoes)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
+
+      <div class="section-head">Mix &amp; Match Rails</div>
+      ${buildRail("TOPS RAIL", "TOP", tops)}
+      ${hideBottom ? "" : buildRail("BOTTOMS RAIL", "BOTTOM", bottoms)}
+      ${buildRail("FOOTWEAR RAIL", "FOOTWEAR", shoes)}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <button class="btn champagne" id="btn-shuffle">↻ Shuffle All</button>
-        <button class="btn" id="btn-wear-today">✓ Wear Today</button>
+        <button class="btn" id="btn-wear-today" ${combo.length ? "" : "disabled"}>✓ Wear Today</button>
       </div>
-      <button class="btn white full" id="btn-share-current">Share Lookbook Card (PNG)</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn white" id="btn-share-current">Share Lookbook</button>
+        <button class="btn coral" id="btn-tryon">✦ Try On Me</button>
+      </div>
     `;
   }
 
   function renderClosetTab() {
     const q = state.closetSearch.trim().toLowerCase();
     const filtered = state.items.filter((it) => {
-      if (state.closetFilter === "CLEAN" && it.status !== "CLEAN") return false;
-      if (state.closetFilter === "LAUNDRY" && it.status !== "LAUNDRY") return false;
-      if (q && !`${it.title} ${it.colorName} ${it.category}`.toLowerCase().includes(q)) return false;
+      if (state.closetFilter !== "ALL" && it.status !== state.closetFilter) return false;
+      if (q && !`${it.name} ${it.primaryColor} ${it.category} ${it.subCategory}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
@@ -524,43 +437,39 @@
         <div class="rack-section">
           <div class="rail-head"><span>${cat.replace("_", " ")} RACK</span><span>${list.length} items</span></div>
           <div class="rack-row">
-            ${list
-              .map(
-                (it) => `
-              <div class="rack-card">
-                <div class="rack-thumb">
-                  <img src="${it.dataUrl}" alt="${esc(it.title)}">
-                </div>
+            ${list.map((it) => `
+              <div class="rack-card" data-open-item="${it.id}">
+                <div class="rack-thumb"><img src="${it.dataUrl}" alt="${esc(it.name)}"></div>
                 <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-                  <span style="width:10px;height:10px;border-radius:50%;background:${esc(it.colorHex)};border:1px solid var(--ink);flex-shrink:0"></span>
-                  <span style="font-weight:700;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</span>
+                  <span style="width:10px;height:10px;border-radius:50%;background:${esc(it.primaryColorHex)};border:1px solid var(--ink);flex-shrink:0"></span>
+                  <span style="font-weight:700;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.name)}</span>
                 </div>
-                <div style="display:flex;gap:4px;flex-wrap:wrap">
-                  <button class="pill" style="padding:3px 8px;font-size:0.68rem" data-cycle-cat="${it.id}">${it.category}</button>
-                  <button class="pill ${it.status === "CLEAN" ? "sage" : ""}" style="padding:3px 8px;font-size:0.68rem" data-toggle-status="${it.id}">${it.status}</button>
-                  <button class="pill" style="padding:3px 7px;font-size:0.68rem" data-del-item="${it.id}">×</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;color:var(--muted)">
+                  <span>${it.status}</span>
+                  <span>${it.wearCount || 0}x</span>
                 </div>
-              </div>`
-              )
-              .join("")}
+              </div>
+            `).join("")}
           </div>
         </div>`;
     }).join("");
 
     return `
-      <div class="card" style="background:var(--champagne);display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="font-size:0.8rem">
-          <strong>Photo Tip:</strong> Lay clothes flat on a plain light background in daylight for accurate color & rail matching.
+      ${state.scanningProgress ? `<div class="card" style="background:var(--sage);font-weight:700;font-size:0.85rem">⚙ ${esc(state.scanningProgress)}</div>` : ""}
+      <div class="card" style="background:var(--champagne)">
+        <div style="font-size:0.82rem;margin-bottom:10px">
+          <strong>Photo Tip:</strong> Lay clothes flat on a plain light background in good daylight. Crinkle runs the same on-device neural model as Android to auto-rotate, detect colors &amp; sort racks.
         </div>
-        <button class="btn" id="btn-add-clothes" style="flex-shrink:0">+ Add</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="btn" id="btn-bulk-upload">+ Bulk Gallery</button>
+          <button class="btn white" id="btn-cam-upload">📷 Camera</button>
+        </div>
       </div>
       <input class="input" id="closet-search" placeholder="Search shirt, navy, sneakers..." value="${esc(state.closetSearch)}">
       <div class="chips-row">
-        ${["ALL", "CLEAN", "LAUNDRY"]
-          .map((f) => `<button class="pill ${state.closetFilter === f ? "active" : ""}" data-cfilter="${f}">${f}</button>`)
-          .join("")}
+        ${["ALL", "CLEAN", "LAUNDRY"].map((f) => `<button class="pill ${state.closetFilter === f ? "active" : ""}" data-cfilter="${f}">${f}</button>`).join("")}
       </div>
-      ${racks || '<div class="card" style="text-align:center;color:var(--muted)">No matching items. Tap + Add to upload clothes.</div>'}
+      ${racks || '<div class="card" style="text-align:center;color:var(--muted)">No items match. Tap + Bulk Gallery to scan clothes.</div>'}
     `;
   }
 
@@ -575,120 +484,186 @@
       if (!state.logs.length) {
         body = `<div class="card" style="text-align:center;color:var(--muted)">No worn outfits logged yet. Tap <strong>Wear Today</strong> in Fit to create your first magazine spread.</div>`;
       } else {
-        body = state.logs
-          .map((lg) => {
-            const swatches = (lg.items || [])
-              .map((p) => `<div class="swatch-dot" style="background:${esc(p.colorHex || "#DDD")}"></div>`)
-              .join("");
-            const positions = [
-              "top:10px;left:14px;width:48%;height:125px;z-index:2;",
-              "bottom:10px;right:14px;width:48%;height:125px;z-index:3;",
-              "bottom:12px;left:18px;width:36%;height:96px;z-index:4;"
-            ];
-            const tiles = (lg.items || [])
-              .slice(0, 3)
-              .map(
-                (p, i) => `
-              <div class="spread-tile" style="${positions[i]}">
-                <img src="${p.dataUrl}" alt="${esc(p.title)}">
-              </div>`
-              )
-              .join("");
-            return `
-              <div class="spread-card">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <div>
-                    <div class="serif" style="font-size:1.15rem;font-weight:700">${esc(lg.date)}</div>
-                    <div style="font-size:0.75rem;color:var(--muted)">${esc(lg.vibe)}</div>
-                  </div>
-                  <button class="pill" data-share-log="${lg.id}">Share PNG</button>
-                </div>
-                <div class="spread-body">
-                  <div class="swatch-col">${swatches}</div>
-                  <div class="spread-canvas">${tiles}</div>
-                </div>
-                <div style="font-size:0.78rem;color:var(--muted)">${(lg.items || []).map((p) => esc(p.title)).join(" • ")}</div>
-              </div>`;
-          })
-          .join("");
+        const positions = [
+          "top:10px;left:14px;width:48%;height:125px;z-index:2;",
+          "bottom:10px;right:14px;width:48%;height:125px;z-index:3;",
+          "bottom:12px;left:18px;width:36%;height:96px;z-index:4;"
+        ];
+        body = state.logs.map((lg) => `
+          <div class="spread-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div class="serif" style="font-size:1.15rem;font-weight:700">${esc(lg.date)}</div>
+                <div style="font-size:0.75rem;color:var(--muted)">${esc(lg.occasion)}</div>
+              </div>
+              <button class="pill" data-share-log="${lg.id}">Share PNG</button>
+            </div>
+            <div class="spread-body">
+              <div class="swatch-col">${(lg.items || []).map((p) => `<div class="swatch-dot" style="background:${esc(p.primaryColorHex || "#DDD")}"></div>`).join("")}</div>
+              <div class="spread-canvas">
+                ${(lg.items || []).slice(0, 3).map((p, i) => `<div class="spread-tile" style="${positions[i]}"><img src="${p.dataUrl}" alt="${esc(p.name)}"></div>`).join("")}
+              </div>
+            </div>
+            <div style="font-size:0.78rem;color:var(--muted)">${(lg.items || []).map((p) => esc(p.name)).join(" • ")}</div>
+          </div>
+        `).join("");
       }
     } else if (state.logSub === "planner") {
-      const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       if (!isPro()) {
         body = `
           <div class="card" style="background:var(--champagne)">
             <h3 class="serif" style="font-size:1.3rem">Weekly Capsule Planner ★</h3>
-            <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 12px">Plan Mon–Sun outfits in advance and unlock Cost-Per-Wear Insights & JSON Backup with Crinkle Pro.</p>
-            <a class="btn full" href="../pro.html?plan=yearly&uid=${encodeURIComponent(state.uid)}" style="text-decoration:none">Unlock Crinkle Pro</a>
+            <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 12px">Lock Mon–Sun outfits in advance with cooldown protection.</p>
+            <button class="btn full" id="btn-open-pro">Unlock Crinkle Pro</button>
           </div>`;
       } else {
-        body = days
-          .map((d) => {
-            const entry = state.planner[d];
-            return `
-              <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-                <div>
-                  <strong>${d}</strong>
-                  <div style="font-size:0.8rem;color:var(--muted)">${entry ? esc(entry.summary) : "Tap Assign to lock current Fit rail"}</div>
-                </div>
-                <button class="pill sage" data-plan-day="${d}">${entry ? "Update" : "Assign"}</button>
-              </div>`;
-          })
-          .join("");
+        body = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => {
+          const entry = state.planner[d];
+          return `
+            <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+              <div><strong>${d}</strong><div style="font-size:0.8rem;color:var(--muted)">${entry ? esc(entry.summary) : "Tap Assign to lock current Mix & Match look"}</div></div>
+              <button class="pill sage" data-plan-day="${d}">${entry ? "Update" : "Assign"}</button>
+            </div>`;
+        }).join("");
       }
     } else {
-      const total = state.items.length;
-      const clean = state.items.filter((i) => i.status === "CLEAN").length;
-      const topWorn = [...state.items].sort((a, b) => (b.wearCount || 0) - (a.wearCount || 0))[0];
-      body = `
-        <div class="card">
-          <h3 class="serif" style="font-size:1.25rem;margin-bottom:8px">Wardrobe Insights</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="card" style="background:var(--card-alt)"><div style="font-size:0.75rem;color:var(--muted)">CLEAN RATIO</div><div style="font-size:1.3rem;font-weight:700">${clean} / ${total}</div></div>
-            <div class="card" style="background:var(--card-alt)"><div style="font-size:0.75rem;color:var(--muted)">LOOKS LOGGED</div><div style="font-size:1.3rem;font-weight:700">${state.logs.length}</div></div>
-          </div>
-          ${topWorn ? `<div style="margin-top:10px;font-size:0.84rem"><strong>Most Worn:</strong> ${esc(topWorn.title)} (${topWorn.wearCount || 0}x)</div>` : ""}
-        </div>`;
+      if (!isPro()) {
+        body = `
+          <div class="card" style="background:var(--champagne)">
+            <h3 class="serif" style="font-size:1.3rem">Wear Analytics &amp; Cost-Per-Wear ★</h3>
+            <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 12px">See your best cost-per-wear pieces, 60-day unworn deadweight items, and closet value.</p>
+            <button class="btn full" id="btn-open-pro">Unlock Crinkle Pro</button>
+          </div>`;
+      } else {
+        const totalVal = state.items.reduce((s, i) => s + (Number(i.price) || 0), 0);
+        const cleanCnt = state.items.filter((i) => i.status === "CLEAN").length;
+        const deadweight = state.items.filter((i) => (i.wearCount || 0) === 0).length;
+        const bestCpw = [...state.items].filter((i) => (i.wearCount || 0) > 0).sort((a, b) => (a.price / a.wearCount) - (b.price / b.wearCount))[0];
+        const sym = isIndiaCountry() ? "₹" : "$";
+        body = `
+          <div class="card">
+            <h3 class="serif" style="font-size:1.25rem;margin-bottom:10px">Wardrobe Insights</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="card" style="background:var(--card-alt)"><div class="section-head">Closet Value</div><div style="font-size:1.25rem;font-weight:700">${sym}${totalVal.toLocaleString()}</div></div>
+              <div class="card" style="background:var(--card-alt)"><div class="section-head">Clean Ratio</div><div style="font-size:1.25rem;font-weight:700">${cleanCnt} / ${state.items.length}</div></div>
+              <div class="card" style="background:var(--card-alt)"><div class="section-head">Unworn Items</div><div style="font-size:1.25rem;font-weight:700">${deadweight}</div></div>
+              <div class="card" style="background:var(--card-alt)"><div class="section-head">Looks Logged</div><div style="font-size:1.25rem;font-weight:700">${state.logs.length}</div></div>
+            </div>
+            ${bestCpw ? `<div style="margin-top:10px;font-size:0.84rem"><strong>Best Cost-Per-Wear:</strong> ${esc(bestCpw.name)} (${sym}${Math.round(bestCpw.price / bestCpw.wearCount)}/wear)</div>` : ""}
+          </div>`;
+      }
     }
 
     return `
       <div class="chips-row">
-        ${subs
-          .map((s) => `<button class="pill ${state.logSub === s.id ? "active" : ""}" data-logsub="${s.id}">${s.label}</button>`)
-          .join("")}
+        ${subs.map((s) => `<button class="pill ${state.logSub === s.id ? "active" : ""}" data-logsub="${s.id}">${s.label}</button>`).join("")}
       </div>
       ${body}
     `;
   }
 
-  function renderStudioTab() {
-    return `
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center">
-        <div>
-          <strong>Dark Luxury Mode</strong>
-          <div style="font-size:0.78rem;color:var(--muted)">Switch between Editorial Linen & Obsidian</div>
-        </div>
-        <button class="pill ${state.dark ? "sage" : ""}" id="btn-toggle-dark">${state.dark ? "Dark ON" : "Light ON"}</button>
-      </div>
+  function renderStudioSub() {
+    if (state.studioSub === "dna") {
+      return `
+        <button class="pill" id="btn-studio-back">← Back to Studio</button>
+        <div class="card">
+          <h3 class="serif" style="font-size:1.3rem;margin-bottom:8px">Style DNA Profile</h3>
+          <label class="section-head">Wardrobe Focus</label>
+          <div class="chips-row" style="margin:6px 0 12px">
+            ${["Men", "Women", "Unisex"].map((g) => `<button class="pill ${state.profile.styleGender === g ? "active" : ""}" data-dna-gender="${g}">${g}</button>`).join("")}
+          </div>
+          <label class="section-head">Undertone</label>
+          <div class="chips-row" style="margin:6px 0 12px">
+            ${["Warm / Olive", "Cool / Neutral", "Deep Neutral"].map((u) => `<button class="pill ${state.profile.undertone === u ? "active" : ""}" data-dna-tone="${u}">${u}</button>`).join("")}
+          </div>
+          <div style="font-size:0.82rem;color:var(--muted)">Saved automatically on this device.</div>
+        </div>`;
+    }
+    if (state.studioSub === "gap") {
+      if (!isPro()) { state.studioSub = "home"; state.modal = { type: "pro" }; return renderStudioTab(); }
+      const counts = Object.fromEntries(CATEGORIES.map((c) => [c, state.items.filter((i) => i.category === c).length]));
+      const targets = { TOP: 5, BOTTOM: 3, FOOTWEAR: 2, OUTERWEAR: 2 };
+      return `
+        <button class="pill" id="btn-studio-back">← Back to Studio</button>
+        <div class="card">
+          <h3 class="serif" style="font-size:1.3rem;margin-bottom:8px">Closet Gap Calculator</h3>
+          ${Object.entries(targets).map(([c, tgt]) => {
+            const have = counts[c] || 0;
+            const need = Math.max(0, tgt - have);
+            return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--hairline)"><strong>${c}</strong><span>${have} / ${tgt} ${need > 0 ? `(Add ${need} more)` : "✓ Complete"}</span></div>`;
+          }).join("")}
+        </div>`;
+    }
+    if (state.studioSub === "trip") {
+      if (!isPro()) { state.studioSub = "home"; state.modal = { type: "pro" }; return renderStudioTab(); }
+      const packTops = railItemsFor("TOP").slice(0, Math.min(state.tripDays, 5));
+      const packBots = railItemsFor("BOTTOM").slice(0, Math.max(2, Math.ceil(state.tripDays / 2)));
+      const packShoes = railItemsFor("FOOTWEAR").slice(0, 2);
+      return `
+        <button class="pill" id="btn-studio-back">← Back to Studio</button>
+        <div class="card">
+          <h3 class="serif" style="font-size:1.3rem;margin-bottom:8px">Trip &amp; Packing Capsule</h3>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <span>Trip Length: <strong>${state.tripDays} days</strong></span>
+            <div style="display:flex;gap:6px">
+              <button class="step-btn" id="trip-minus">−</button>
+              <button class="step-btn plus" id="trip-plus">+</button>
+            </div>
+          </div>
+          <div class="section-head" style="margin-bottom:6px">Recommended Capsule (${packTops.length + packBots.length + packShoes.length} pieces)</div>
+          ${[...packTops, ...packBots, ...packShoes].map((i) => `<div style="padding:5px 0;font-size:0.86rem">• ${esc(i.name)} (${i.category})</div>`).join("")}
+        </div>`;
+    }
+    if (state.studioSub === "cooldowns") {
+      return `
+        <button class="pill" id="btn-studio-back">← Back to Studio</button>
+        <div class="card">
+          <h3 class="serif" style="font-size:1.25rem;margin-bottom:4px">Anti-Repeat Cooldown Rules</h3>
+          <div style="font-size:0.8rem;color:var(--muted);margin-bottom:10px">Minimum days before suggesting an item again.</div>
+          ${CATEGORIES.map((cat) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--hairline);border-radius:10px;margin-bottom:8px;background:var(--bg)">
+              <strong style="font-size:0.84rem">${cat.replace("_", " ")}</strong>
+              <div style="display:flex;align-items:center;gap:10px">
+                <button class="step-btn" data-cd-dec="${cat}">−</button>
+                <span style="min-width:28px;text-align:center;font-weight:700">${state.cooldowns[cat] ?? 2}d</span>
+                <button class="step-btn plus" data-cd-inc="${cat}">+</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>`;
+    }
+    return "";
+  }
 
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <strong>Crinkle Pro</strong>
-          <span class="pill ${isPro() ? "sage" : ""}">${isPro() ? "ACTIVE" : "FREE"}</span>
+  function renderStudioTab() {
+    if (state.studioSub !== "home") return renderStudioSub();
+    return `
+      <div class="card" style="background:${isPro() ? "var(--sage)" : "var(--champagne)"}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <strong class="serif" style="font-size:1.25rem">Crinkle Pro</strong>
+          <span class="pill ${isPro() ? "sage" : ""}">${isPro() ? "ACTIVE" : "FREE TIER"}</span>
         </div>
         <div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px">
-          Device ID: <code>${esc(state.uid)}</code>
+          ${isPro() ? "All 6 Pro tools unlocked on this device." : "Unlock Weekly Planner, Closet Gap, Trip Capsule, Insights & JSON Backup."}
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px">
-          <input class="input" id="pro-code-input" placeholder="Enter activation code (e.g. CRINKLE-PRO-...)" value="${esc(state.proCode)}">
-          <button class="btn" id="btn-save-pro">Apply</button>
-        </div>
-        <a class="btn champagne full" href="../pro.html?plan=yearly&uid=${encodeURIComponent(state.uid)}" style="text-decoration:none">Get Pro via Dodo Payments</a>
+        ${isPro() ? "" : `<button class="btn full" id="btn-open-pro">Upgrade to Crinkle Pro</button>`}
+      </div>
+
+      <div class="studio-grid">
+        <button class="studio-tile" data-studio-go="dna"><strong>Style DNA</strong><span style="font-size:0.76rem;color:var(--muted)">Profile &amp; undertone</span></button>
+        <button class="studio-tile" data-studio-go="gap"><strong>Closet Gap ★</strong><span style="font-size:0.76rem;color:var(--muted)">Missing essentials</span></button>
+        <button class="studio-tile" data-studio-go="trip"><strong>Trip Capsule ★</strong><span style="font-size:0.76rem;color:var(--muted)">2–14 day packing</span></button>
+        <button class="studio-tile" data-studio-go="cooldowns"><strong>Anti-Repeat</strong><span style="font-size:0.76rem;color:var(--muted)">Cooldown day rules</span></button>
+      </div>
+
+      <div class="card switch-row">
+        <div><strong>Dark Luxury Mode</strong><div style="font-size:0.78rem;color:var(--muted)">Obsidian &amp; Champagne Gold</div></div>
+        <button class="switch-btn ${state.dark ? "on" : ""}" id="btn-toggle-dark" type="button"><span class="switch-knob"></span></button>
       </div>
 
       <div class="card">
-        <strong>Private JSON Backup & Restore</strong>
-        <div style="font-size:0.8rem;color:var(--muted);margin:4px 0 10px">Your wardrobe lives locally on this device. Export a backup before clearing browser data.</div>
+        <strong>Private JSON Backup &amp; Restore ★</strong>
+        <div style="font-size:0.8rem;color:var(--muted);margin:4px 0 10px">Export your entire wardrobe &amp; spreads offline.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <button class="btn white" id="btn-export-json">Export JSON</button>
           <button class="btn white" id="btn-import-json">Restore JSON</button>
@@ -696,37 +671,165 @@
       </div>
 
       <div class="card" style="margin-bottom:18px">
-        <strong>Send Feedback</strong>
+        <strong>Rate &amp; Feedback</strong>
         <div style="display:flex;gap:6px;margin:8px 0">
-          ${[1, 2, 3, 4, 5]
-            .map((n) => `<button class="pill ${state.rating >= n ? "active" : ""}" data-star="${n}">${n} ★</button>`)
-            .join("")}
+          ${[1, 2, 3, 4, 5].map((n) => `<button class="pill ${state.rating >= n ? "active" : ""}" data-star="${n}">${n} ★</button>`).join("")}
         </div>
-        <textarea class="input" id="fb-msg" rows="2" placeholder="What would make Crinkle better?">${esc(state.feedbackMsg)}</textarea>
+        <textarea class="input" id="fb-msg" rows="2" placeholder="Message (optional)...">${esc(state.feedbackMsg)}</textarea>
         <button class="btn full" id="btn-send-fb" style="margin-top:8px">Submit Feedback</button>
       </div>
     `;
   }
 
+  /* ---------- Modals (Pro Sheet, Item Detail, Try On Me) ---------- */
+  function renderModal() {
+    const root = $("#modal-root");
+    if (!state.modal) { root.innerHTML = ""; return; }
+
+    if (state.modal.type === "pro") {
+      const india = isIndiaCountry();
+      const currency = india ? "INR" : "USD";
+      const plans = india
+        ? [{ k: "monthly", l: "Monthly", p: "₹49 / mo" }, { k: "yearly", l: "Yearly • Best Value", p: "₹299 / yr" }, { k: "lifetime", l: "Lifetime • Early Bird", p: "₹599 once" }]
+        : [{ k: "monthly", l: "Monthly", p: "$2.99 / mo" }, { k: "yearly", l: "Yearly • Best Value", p: "$14.99 / yr" }, { k: "lifetime", l: "Lifetime • Launch Offer", p: "$29.99 once" }];
+      const picked = state.modal.plan || "yearly";
+      root.innerHTML = `
+        <div class="sheet-backdrop" id="sheet-bg">
+          <div class="sheet-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="pill active">CRINKLE PRO</span>
+              <button class="pill" id="close-modal">✕</button>
+            </div>
+            <h2 class="serif" style="font-size:1.5rem">Master Your Entire Wardrobe</h2>
+            <div style="font-size:0.82rem;color:var(--muted)">Weekly Outfit Planner • Closet Gap Calculator • Trip Capsule • Wear Analytics • Unlimited Saved Looks • JSON Backup</div>
+            ${plans.map((pl) => `<div class="plan-row ${picked === pl.k ? "selected" : ""}" data-pick-plan="${pl.k}"><strong>${pl.l}</strong><strong>${pl.p}</strong></div>`).join("")}
+            <a class="btn full" href="../pro.html?plan=${picked}&currency=${currency}&uid=${encodeURIComponent(state.uid)}">Continue to Dodo Checkout →</a>
+            <div style="display:flex;gap:8px">
+              <input class="input" id="modal-pro-code" placeholder="Have CRK-... code?" value="${esc(state.proCode)}">
+              <button class="btn white" id="btn-apply-pro">Unlock</button>
+            </div>
+          </div>
+        </div>`;
+    } else if (state.modal.type === "detail") {
+      const it = state.items.find((x) => x.id === state.modal.id);
+      if (!it) { state.modal = null; root.innerHTML = ""; return; }
+      root.innerHTML = `
+        <div class="sheet-backdrop" id="sheet-bg">
+          <div class="sheet-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong class="serif" style="font-size:1.3rem">${esc(it.name)}</strong>
+              <button class="pill" id="close-modal">✕</button>
+            </div>
+            <div class="rail-img-box" style="height:180px;border:1px solid var(--hairline)"><img src="${it.dataUrl}" alt="${esc(it.name)}"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <button class="btn white" id="det-rotate">↻ Rotate 90°</button>
+              <button class="btn ${it.status === "CLEAN" ? "" : "champagne"}" id="det-status">${it.status}</button>
+            </div>
+            <label class="section-head">Category</label>
+            <div class="chips-row">
+              ${CATEGORIES.map((c) => `<button class="pill ${it.category === c ? "active" : ""}" data-det-cat="${c}">${c}</button>`).join("")}
+            </div>
+            <button class="btn coral full" id="det-delete">Delete Garment</button>
+          </div>
+        </div>`;
+    } else if (state.modal.type === "tryon") {
+      const pieces = currentCombo();
+      root.innerHTML = `
+        <div class="sheet-backdrop" id="sheet-bg">
+          <div class="sheet-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong class="serif" style="font-size:1.3rem">Try On Me</strong>
+              <button class="pill" id="close-modal">✕</button>
+            </div>
+            <p style="font-size:0.84rem;color:var(--muted)">Download this flat-lay card and upload it with your full-body photo to Gemini Web for a free virtual try-on.</p>
+            <button class="btn full" id="tryon-dl">Download Collage &amp; Open Gemini</button>
+          </div>
+        </div>`;
+    }
+
+    const bg = $("#sheet-bg");
+    if (bg) bg.onclick = (e) => { if (e.target === bg) { state.modal = null; renderModal(); } };
+    const cm = $("#close-modal");
+    if (cm) cm.onclick = () => { state.modal = null; renderModal(); };
+    document.querySelectorAll("[data-pick-plan]").forEach((el) => {
+      el.onclick = () => { state.modal.plan = el.dataset.pickPlan; renderModal(); };
+    });
+    const ap = $("#btn-apply-pro");
+    if (ap) ap.onclick = () => {
+      const code = ($("#modal-pro-code").value || "").trim();
+      state.proCode = code;
+      localStorage.setItem("crinkle_pro_code", code);
+      state.modal = null;
+      render();
+      showToast(isPro() ? "Crinkle Pro unlocked!" : "Invalid code");
+    };
+    const rot = $("#det-rotate");
+    if (rot) rot.onclick = async () => {
+      const it = state.items.find((x) => x.id === state.modal.id);
+      if (!it) return;
+      const img = new Image();
+      img.onload = async () => {
+        const c = document.createElement("canvas");
+        c.width = img.height; c.height = img.width;
+        const ctx = c.getContext("2d");
+        ctx.translate(c.width / 2, c.height / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+        it.dataUrl = c.toDataURL("image/jpeg", 0.86);
+        await idbPut("items", it);
+        render();
+      };
+      img.src = it.dataUrl;
+    };
+    const dst = $("#det-status");
+    if (dst) dst.onclick = async () => {
+      const it = state.items.find((x) => x.id === state.modal.id);
+      if (!it) return;
+      it.status = it.status === "CLEAN" ? "LAUNDRY" : "CLEAN";
+      await idbPut("items", it);
+      render();
+    };
+    document.querySelectorAll("[data-det-cat]").forEach((b) => {
+      b.onclick = async () => {
+        const it = state.items.find((x) => x.id === state.modal.id);
+        if (!it) return;
+        it.category = b.dataset.detCat;
+        await idbPut("items", it);
+        render();
+      };
+    });
+    const ddel = $("#det-delete");
+    if (ddel) ddel.onclick = async () => {
+      await idbDelete("items", state.modal.id);
+      state.items = await idbGetAll("items");
+      state.modal = null;
+      render();
+    };
+    const tdl = $("#tryon-dl");
+    if (tdl) tdl.onclick = async () => {
+      await shareLookCard(currentCombo(), state.occasion);
+      window.open("https://gemini.google.com/app", "_blank", "noopener");
+      state.modal = null;
+      renderModal();
+    };
+  }
+
+  /* ---------- Main Render & Events ---------- */
   function render() {
     document.body.classList.toggle("dark", state.dark);
+    const cleanCount = state.items.filter((i) => i.status === "CLEAN").length;
     const titles = {
-      fit: ["TODAY'S FIT", `${state.items.filter((i) => i.status === "CLEAN").length} clean pieces ready`],
-      closet: ["CLOSET RACKS", `${state.items.length} items stored privately`],
+      fit: ["TODAY'S FIT", `${cleanCount} clean ready`],
+      closet: ["CLOSET RACKS", `${state.items.length} items • ${cleanCount} clean`],
       log: ["STYLE LOG", `${state.logs.length} editorial spread${state.logs.length === 1 ? "" : "s"}`],
-      studio: ["STUDIO", "Theme, Backup & Pro"]
+      studio: ["STYLE STUDIO", isPro() ? "Crinkle Pro Active" : "Settings, ML & Pro"]
     };
     const [t, sub] = titles[state.tab];
     $("#topbar-title").textContent = t;
     $("#topbar-sub").textContent = sub;
-    $("#topbar-action").innerHTML =
-      state.tab === "closet"
-        ? `<button class="pill sage" id="top-add-btn">+ Upload</button>`
-        : `<a class="pill" href="../index.html" style="text-decoration:none">Website</a>`;
+    $("#topbar-action").innerHTML = `<a class="pill" href="../index.html" style="text-decoration:none">Website</a>`;
 
-    document.querySelectorAll(".nav-tab").forEach((b) => {
-      b.classList.toggle("active", b.dataset.tab === state.tab);
-    });
+    document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
 
     const root = $("#app-root");
     if (state.tab === "fit") root.innerHTML = renderFitTab();
@@ -734,256 +837,133 @@
     else if (state.tab === "log") root.innerHTML = renderLogTab();
     else root.innerHTML = renderStudioTab();
 
-    bindDynamicEvents();
+    bindEvents();
+    renderModal();
   }
 
-  function bindDynamicEvents() {
-    const installBtn = $("#btn-install-pwa");
-    if (installBtn && state.deferredPrompt) {
-      installBtn.onclick = async () => {
-        state.deferredPrompt.prompt();
-        await state.deferredPrompt.userChoice;
-        state.deferredPrompt = null;
-        render();
-      };
+  function bindEvents() {
+    const inst = $("#btn-install-pwa");
+    if (inst && state.deferredPrompt) {
+      inst.onclick = async () => { state.deferredPrompt.prompt(); await state.deferredPrompt.userChoice; state.deferredPrompt = null; render(); };
     }
-
-    document.querySelectorAll("[data-vibe]").forEach((el) => {
-      el.onclick = () => {
-        state.vibe = el.dataset.vibe;
-        render();
-      };
+    document.querySelectorAll("[data-occ]").forEach((b) => { b.onclick = () => { state.occasion = b.dataset.occ; render(); }; });
+    const cdt = $("#btn-cooldown-toggle");
+    if (cdt) cdt.onclick = () => { state.includeCooldown = !state.includeCooldown; render(); };
+    document.querySelectorAll("[data-rail-key]").forEach((el) => {
+      el.onclick = () => { state.railIdx[el.dataset.railKey] = Number(el.dataset.railI); render(); };
     });
-
-    document.querySelectorAll("[data-rail-cat]").forEach((el) => {
-      el.onclick = () => {
-        const cat = el.dataset.railCat;
-        const i = Number(el.dataset.railI);
-        state.railIdx[cat] = i;
-        render();
-      };
-    });
-
     const shuf = $("#btn-shuffle");
-    if (shuf) {
-      shuf.onclick = () => {
-        ["TOP", "BOTTOM", "FOOTWEAR"].forEach((c) => {
-          const len = cleanItemsByCat(c).length;
-          if (len > 1) state.railIdx[c] = Math.floor(Math.random() * len);
-        });
-        render();
-      };
-    }
+    if (shuf) shuf.onclick = () => {
+      ["TOP", "BOTTOM", "FOOTWEAR"].forEach((k) => { const n = railItemsFor(k).length; if (n > 1) state.railIdx[k] = Math.floor(Math.random() * n); });
+      render();
+    };
+    const wt = $("#btn-wear-today"); if (wt) wt.onclick = wearToday;
+    const sc = $("#btn-share-current"); if (sc) sc.onclick = () => shareLookCard(currentCombo(), state.occasion);
+    const tryon = $("#btn-tryon"); if (tryon) tryon.onclick = () => { state.modal = { type: "tryon" }; renderModal(); };
 
-    const wearBtn = $("#btn-wear-today");
-    if (wearBtn) wearBtn.onclick = wearTodayCurrentLook;
-
-    const shareCur = $("#btn-share-current");
-    if (shareCur) {
-      shareCur.onclick = () => {
-        const l = currentSelectedLook();
-        shareLookCard([l.top, l.bottom, l.footwear], state.vibe === "All" ? "Daily Editorial Mix" : state.vibe);
-      };
-    }
-
-    const addBtn = $("#btn-add-clothes") || $("#top-add-btn");
-    if (addBtn) addBtn.onclick = () => $("#photo-picker").click();
-    const topAdd = $("#top-add-btn");
-    if (topAdd) topAdd.onclick = () => $("#photo-picker").click();
-
+    const bulk = $("#btn-bulk-upload"); if (bulk) bulk.onclick = () => $("#photo-picker").click();
+    const cam = $("#btn-cam-upload"); if (cam) cam.onclick = () => $("#camera-picker").click();
     const search = $("#closet-search");
-    if (search) {
-      search.oninput = (e) => {
-        state.closetSearch = e.target.value;
-        render();
-        const s2 = $("#closet-search");
-        if (s2) {
-          s2.focus();
-          s2.setSelectionRange(s2.value.length, s2.value.length);
-        }
-      };
-    }
+    if (search) search.oninput = (e) => {
+      state.closetSearch = e.target.value; render();
+      const s2 = $("#closet-search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); }
+    };
+    document.querySelectorAll("[data-cfilter]").forEach((b) => { b.onclick = () => { state.closetFilter = b.dataset.cfilter; render(); }; });
+    document.querySelectorAll("[data-open-item]").forEach((el) => { el.onclick = () => { state.modal = { type: "detail", id: el.dataset.openItem }; renderModal(); }; });
 
-    document.querySelectorAll("[data-cfilter]").forEach((b) => {
-      b.onclick = () => {
-        state.closetFilter = b.dataset.cfilter;
-        render();
-      };
-    });
-
-    document.querySelectorAll("[data-cycle-cat]").forEach((b) => {
-      b.onclick = async () => {
-        const it = state.items.find((x) => x.id === b.dataset.cycleCat);
-        if (!it) return;
-        const next = CATEGORIES[(CATEGORIES.indexOf(it.category) + 1) % CATEGORIES.length];
-        it.category = next;
-        await idbPut("items", it);
-        render();
-      };
-    });
-
-    document.querySelectorAll("[data-toggle-status]").forEach((b) => {
-      b.onclick = async () => {
-        const it = state.items.find((x) => x.id === b.dataset.toggleStatus);
-        if (!it) return;
-        it.status = it.status === "CLEAN" ? "LAUNDRY" : "CLEAN";
-        await idbPut("items", it);
-        render();
-      };
-    });
-
-    document.querySelectorAll("[data-del-item]").forEach((b) => {
-      b.onclick = async () => {
-        await idbDelete("items", b.dataset.delItem);
-        state.items = await idbGetAll("items");
-        render();
-      };
-    });
-
-    document.querySelectorAll("[data-logsub]").forEach((b) => {
-      b.onclick = () => {
-        state.logSub = b.dataset.logsub;
-        render();
-      };
-    });
-
+    document.querySelectorAll("[data-logsub]").forEach((b) => { b.onclick = () => { state.logSub = b.dataset.logsub; render(); }; });
     document.querySelectorAll("[data-share-log]").forEach((b) => {
-      b.onclick = () => {
-        const lg = state.logs.find((x) => x.id === b.dataset.shareLog);
-        if (lg) shareLookCard(lg.items, `${lg.date} • ${lg.vibe}`);
-      };
+      b.onclick = () => { const lg = state.logs.find((x) => x.id === b.dataset.shareLog); if (lg) shareLookCard(lg.items, `${lg.date} • ${lg.occasion}`); };
     });
-
     document.querySelectorAll("[data-plan-day]").forEach((b) => {
       b.onclick = async () => {
-        const day = b.dataset.planDay;
-        const l = currentSelectedLook();
-        const summary = [l.top, l.bottom, l.footwear].filter(Boolean).map((x) => x.title).join(" + ");
-        if (!summary) return showToast("Add clothes first");
-        await idbPut("planner", { day, summary });
-        state.planner[day] = { day, summary };
+        const d = b.dataset.planDay, combo = currentCombo();
+        if (!combo.length) return showToast("Add clothes first");
+        const summary = combo.map((x) => x.name).join(" + ");
+        await idbPut("planner", { day: d, summary });
+        state.planner[d] = { day: d, summary };
         render();
-        showToast(`Planned ${day}`);
+        showToast(`Planned ${d}`);
       };
     });
 
-    const darkBtn = $("#btn-toggle-dark");
-    if (darkBtn) {
-      darkBtn.onclick = () => {
-        state.dark = !state.dark;
-        localStorage.setItem("crinkle_dark", state.dark ? "1" : "0");
+    const openPro = $("#btn-open-pro"); if (openPro) openPro.onclick = () => { state.modal = { type: "pro" }; renderModal(); };
+    document.querySelectorAll("[data-studio-go]").forEach((b) => { b.onclick = () => { state.studioSub = b.dataset.studioGo; render(); }; });
+    const sb = $("#btn-studio-back"); if (sb) sb.onclick = () => { state.studioSub = "home"; render(); };
+    document.querySelectorAll("[data-dna-gender]").forEach((b) => { b.onclick = async () => { state.profile.styleGender = b.dataset.dnaGender; await idbPut("meta", { key: "profile", value: state.profile }); render(); }; });
+    document.querySelectorAll("[data-dna-tone]").forEach((b) => { b.onclick = async () => { state.profile.undertone = b.dataset.dnaTone; await idbPut("meta", { key: "profile", value: state.profile }); render(); }; });
+    const tmin = $("#trip-minus"); if (tmin) tmin.onclick = () => { state.tripDays = Math.max(2, state.tripDays - 1); render(); };
+    const tpls = $("#trip-plus"); if (tpls) tpls.onclick = () => { state.tripDays = Math.min(14, state.tripDays + 1); render(); };
+
+    document.querySelectorAll("[data-cd-dec]").forEach((b) => {
+      b.onclick = async () => {
+        const c = b.dataset.cdDec;
+        state.cooldowns[c] = Math.max(0, (state.cooldowns[c] ?? 2) - 1);
+        await idbPut("meta", { key: "cooldowns", value: state.cooldowns });
         render();
       };
-    }
-
-    const savePro = $("#btn-save-pro");
-    if (savePro) {
-      savePro.onclick = () => {
-        const code = ($("#pro-code-input").value || "").trim();
-        state.proCode = code;
-        localStorage.setItem("crinkle_pro_code", code);
-        render();
-        showToast(isPro() ? "Crinkle Pro activated!" : "Pro code cleared");
-      };
-    }
-
-    const expBtn = $("#btn-export-json");
-    if (expBtn) {
-      expBtn.onclick = () => {
-        const payload = JSON.stringify({ items: state.items, logs: state.logs, planner: state.planner }, null, 2);
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
-        a.download = `crinkle-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        showToast("JSON Backup exported");
-      };
-    }
-
-    const impBtn = $("#btn-import-json");
-    if (impBtn) impBtn.onclick = () => $("#json-restore-picker").click();
-
-    document.querySelectorAll("[data-star]").forEach((b) => {
-      b.onclick = () => {
-        state.rating = Number(b.dataset.star);
+    });
+    document.querySelectorAll("[data-cd-inc]").forEach((b) => {
+      b.onclick = async () => {
+        const c = b.dataset.cdInc;
+        state.cooldowns[c] = Math.min(30, (state.cooldowns[c] ?? 2) + 1);
+        await idbPut("meta", { key: "cooldowns", value: state.cooldowns });
         render();
       };
     });
 
-    const fbMsg = $("#fb-msg");
-    if (fbMsg) fbMsg.oninput = (e) => { state.feedbackMsg = e.target.value; };
-
-    const sendFb = $("#btn-send-fb");
-    if (sendFb) {
-      sendFb.onclick = async () => {
-        try {
-          await fetch(APPS_SCRIPT_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain" },
-            body: JSON.stringify({
-              event: "feedback",
-              app: "Crinkle PWA",
-              version: "1.6.0-pwa",
-              rating: state.rating,
-              message: state.feedbackMsg,
-              uid: state.uid
-            })
-          });
-          state.feedbackMsg = "";
-          render();
-          showToast("Feedback submitted — thank you!");
-        } catch (_) {
-          showToast("Offline — feedback will retry later");
-        }
-      };
-    }
+    const dbtn = $("#btn-toggle-dark");
+    if (dbtn) dbtn.onclick = () => { state.dark = !state.dark; localStorage.setItem("crinkle_dark", state.dark ? "1" : "0"); render(); };
+    const exp = $("#btn-export-json");
+    if (exp) exp.onclick = () => {
+      if (!isPro()) { state.modal = { type: "pro" }; renderModal(); return; }
+      const payload = JSON.stringify({ items: state.items, logs: state.logs, planner: state.planner, cooldowns: state.cooldowns }, null, 2);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+      a.download = `crinkle-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast("JSON Backup exported");
+    };
+    const imp = $("#btn-import-json"); if (imp) imp.onclick = () => $("#json-restore-picker").click();
+    document.querySelectorAll("[data-star]").forEach((b) => { b.onclick = () => { state.rating = Number(b.dataset.star); render(); }; });
+    const fb = $("#fb-msg"); if (fb) fb.oninput = (e) => { state.feedbackMsg = e.target.value; };
+    const sfb = $("#btn-send-fb");
+    if (sfb) sfb.onclick = async () => {
+      try {
+        await fetch(APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ event: "feedback", app: "Crinkle PWA", version: "1.6.2-pwa", rating: state.rating, message: state.feedbackMsg, uid: state.uid }) });
+        state.feedbackMsg = ""; render(); showToast("Feedback submitted — thank you!");
+      } catch (_) { showToast("Offline — try again when online"); }
+    };
   }
 
-  /* ---------- Init ---------- */
   async function init() {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
-    }
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      state.deferredPrompt = e;
-      if (state.tab === "fit") render();
-    });
-
-    document.querySelectorAll(".nav-tab").forEach((btn) => {
-      btn.onclick = () => {
-        state.tab = btn.dataset.tab;
-        render();
-      };
-    });
-
-    $("#photo-picker").onchange = (e) => {
-      processUploadedFiles(e.target.files);
-      e.target.value = "";
-    };
-
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); state.deferredPrompt = e; if (state.tab === "fit") render(); });
+    document.querySelectorAll(".nav-tab").forEach((b) => { b.onclick = () => { state.tab = b.dataset.tab; state.studioSub = "home"; render(); }; });
+    $("#photo-picker").onchange = (e) => { handlePhotoUpload(e.target.files); e.target.value = ""; };
+    $("#camera-picker").onchange = (e) => { handlePhotoUpload(e.target.files); e.target.value = ""; };
     $("#json-restore-picker").onchange = async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
+      const f = e.target.files[0]; if (!f) return;
       try {
         const parsed = JSON.parse(await f.text());
         for (const it of parsed.items || []) await idbPut("items", it);
         for (const lg of parsed.logs || []) await idbPut("logs", lg);
         state.items = await idbGetAll("items");
         state.logs = (await idbGetAll("logs")).sort((a, b) => (a.id < b.id ? 1 : -1));
-        render();
-        showToast("Backup restored!");
-      } catch (_) {
-        showToast("Invalid backup JSON");
-      }
+        render(); showToast("Backup restored!");
+      } catch (_) { showToast("Invalid backup JSON"); }
       e.target.value = "";
     };
 
     await seedIfEmpty();
     state.items = await idbGetAll("items");
     state.logs = (await idbGetAll("logs")).sort((a, b) => (a.id < b.id ? 1 : -1));
-    const planRows = await idbGetAll("planner");
-    planRows.forEach((p) => { state.planner[p.day] = p; });
+    (await idbGetAll("planner")).forEach((p) => { state.planner[p.day] = p; });
+    const cd = await idbGet("meta", "cooldowns"); if (cd?.value) state.cooldowns = cd.value;
+    const prof = await idbGet("meta", "profile"); if (prof?.value) state.profile = prof.value;
+
+    // Warm up TFLite model in background
+    if (window.CrinkleML) window.CrinkleML.ensureModel();
     render();
   }
 

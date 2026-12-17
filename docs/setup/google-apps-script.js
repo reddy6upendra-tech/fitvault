@@ -69,11 +69,17 @@ function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
   if (action === "checkPro") {
     var qUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
-    return jsonOk_(findProByUid_(proSheet, qUid));
+    var qFallbackCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
+    var byUid = findProByUid_(proSheet, qUid);
+    if (!byUid.isPro && qFallbackCode) {
+      return jsonOk_(findProByCode_(proSheet, qFallbackCode, qUid));
+    }
+    return jsonOk_(byUid);
   }
   if (action === "verifyCode") {
     var qCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
-    return jsonOk_(findProByCode_(proSheet, qCode));
+    var vUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
+    return jsonOk_(findProByCode_(proSheet, qCode, vUid));
   }
   if (action === "verifyDodo") {
     var payId = (e && e.parameter && e.parameter.payment_id) ? String(e.parameter.payment_id).trim() : "";
@@ -148,7 +154,7 @@ function doPost(e) {
     setMetric_(summary, "downloads", next);
     refreshOverview_(ss);
     if (next <= 25 || next % 10 === 0) {
-      notifyTelegram_("⬇️ Attire APK Download #" + next + "\nTotal Downloads: " + next);
+      notifyTelegram_("⬇️ Crinkle APK Download #" + next + "\nTotal Downloads: " + next);
     }
     return jsonOk_({ ok: true, downloads: next });
   }
@@ -172,7 +178,7 @@ function doPost(e) {
     ]);
     refreshOverview_(ss);
     notifyTelegram_(
-      "⭐ Attire Feedback (" + fbRating + "/5)\n" +
+      "⭐ Crinkle Feedback (" + fbRating + "/5)\n" +
       "\"" + fbMsg + "\"\n" +
       "Source: " + fbSrc + (fbDev ? " | " + fbDev : "")
     );
@@ -192,7 +198,7 @@ function doPost(e) {
     if (isNewInstall || eventName === "app_install") {
       var totalInstalls = Math.max(0, installs.getLastRow() - 1);
       notifyTelegram_(
-        "📲 New Attire User Installed!\n" +
+        "📲 New Crinkle User Installed!\n" +
         "Total Unique Users: " + totalInstalls + "\n" +
         "Device: " + (device || "Android") + " (" + (appVersion || "unknown") + ")"
       );
@@ -255,7 +261,7 @@ function syncOverviewTab_(ss, metrics, fbRows) {
   if (sheetName === "Summary" || sheetName === "Feedback" || sheetName === "UniqueInstalls" || sheetName === "DailyActive" || sheetName === "Events") return;
   firstSheet.clearContents();
   var rows = [
-    ["ATTIRE LIVE DASHBOARD", "Value", "Updated (UTC)", new Date().toISOString()],
+    ["CRINKLE LIVE DASHBOARD", "Value", "Updated (UTC)", new Date().toISOString()],
     ["Downloads", metrics.downloads, "", ""],
     ["Unique Users", metrics.uniqueUsers, "", ""],
     ["Daily Active Users", metrics.dailyActiveUsers, "", ""],
@@ -379,13 +385,17 @@ function findProByUid_(sheet, uid) {
   return { ok: true, isPro: false };
 }
 
-function findProByCode_(sheet, code) {
+function findProByCode_(sheet, code, bindUid) {
   if (!code) return { ok: true, isPro: false, error: "Empty code" };
   var vals = sheet.getDataRange().getValues();
   for (var i = vals.length - 1; i >= 1; i--) {
     if (String(vals[i][0]).toUpperCase() === code && String(vals[i][7]) === "ACTIVE") {
       var exp = Number(vals[i][9] || 0);
       if (exp === 0 || Date.now() < exp) {
+        var existingUid = String(vals[i][1] || "").trim();
+        if (bindUid && (!existingUid || existingUid.indexOf("web_") === 0)) {
+          sheet.getRange(i + 1, 2).setValue(bindUid);
+        }
         return { ok: true, isPro: true, code: code, plan: String(vals[i][3]), expiresAtMs: exp };
       }
       return { ok: true, isPro: false, error: "License expired" };
