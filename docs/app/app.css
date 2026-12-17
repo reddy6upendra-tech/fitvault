@@ -136,19 +136,22 @@ h1, h2, h3, .serif { font-family: "Cormorant Garamond", Georgia, serif; }
   gap: 12px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  padding: 4px 16%;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 52px;
   scrollbar-width: none;
 }
 .rail-track::-webkit-scrollbar { display: none; }
 .rail-item {
   flex: 0 0 100%;
   scroll-snap-align: center;
+  scroll-snap-stop: always;
   background: var(--card);
   border: 1.5px solid var(--ink);
   border-radius: 16px;
   padding: 10px;
   text-align: center;
   cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 .rail-item.dim { background: var(--card-alt); border: 1px solid var(--hairline); opacity: 0.85; }
 .rail-img-box {

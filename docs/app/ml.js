@@ -1,4 +1,4 @@
-/* Crinkle On-Device ML Engine — Exact fitvault_fashion_v4_dyn.tflite + CIE Lab Color + Orientation */
+/* Crinkle On-Device ML Engine — Exact fitvault_fashion_v4_dyn.tflite + Cutout + 4-Angle TTA + CIE Lab */
 window.CrinkleML = (() => {
   "use strict";
 
@@ -13,7 +13,6 @@ window.CrinkleML = (() => {
   ];
   const CLASS_INDEX = Object.fromEntries(FASHION_CLASSES.map((c, i) => [c, i]));
 
-  // Exact 34-color fashionPalette from OnDeviceColorUtils.kt
   const FASHION_PALETTE = [
     { name: "Black", hex: "#171717", r: 23, g: 23, b: 23, isNeutral: true },
     { name: "Charcoal", hex: "#374151", r: 55, g: 65, b: 81, isNeutral: true },
@@ -92,7 +91,7 @@ window.CrinkleML = (() => {
   }
 
   let tfliteModelPromise = null;
-  let modelStatus = "idle"; // idle | loading | ready | fallback
+  let modelStatus = "idle";
 
   async function ensureModel() {
     if (tfliteModelPromise) return tfliteModelPromise;
@@ -110,7 +109,7 @@ window.CrinkleML = (() => {
         modelStatus = "ready";
         return m;
       } catch (err) {
-        console.warn("CrinkleML TFLite load failed, using geometric fallback:", err);
+        console.warn("CrinkleML TFLite load failed:", err);
         modelStatus = "fallback";
         return null;
       }
@@ -118,58 +117,74 @@ window.CrinkleML = (() => {
     return tfliteModelPromise;
   }
 
-  function getStatus() {
-    return modelStatus;
-  }
+  function getStatus() { return modelStatus; }
 
-  function extractForegroundAndStats(canvas) {
-    const w = canvas.width, h = canvas.height;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  /* Flood-fill background removal from image borders onto pure #FFFFFF + tight crop */
+  function createCleanCutoutAndStats(srcCanvas) {
+    const w = srcCanvas.width, h = srcCanvas.height;
+    const ctx = srcCanvas.getContext("2d", { willReadFrequently: true });
     const imgData = ctx.getImageData(0, 0, w, h);
     const d = imgData.data;
 
-    // Sample border pixels to estimate background color
-    let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
-    const samplePx = (x, y) => {
-      const idx = (y * w + x) * 4;
-      bgR += d[idx]; bgG += d[idx + 1]; bgB += d[idx + 2]; bgCnt++;
-    };
-    for (let x = 0; x < w; x += Math.max(1, Math.floor(w / 16))) {
-      samplePx(x, 2);
-      samplePx(x, h - 3);
+    // Sample 4 corners + border midpoints to determine background color
+    const borderPts = [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3], [w >> 1, 2], [w >> 1, h - 3], [2, h >> 1], [w - 3, h >> 1]];
+    let bgR = 0, bgG = 0, bgB = 0;
+    for (const [bx, by] of borderPts) {
+      const idx = (by * w + bx) * 4;
+      bgR += d[idx]; bgG += d[idx + 1]; bgB += d[idx + 2];
     }
-    for (let y = 0; y < h; y += Math.max(1, Math.floor(h / 16))) {
-      samplePx(2, y);
-      samplePx(w - 3, y);
-    }
-    bgR /= Math.max(1, bgCnt);
-    bgG /= Math.max(1, bgCnt);
-    bgB /= Math.max(1, bgCnt);
+    bgR /= borderPts.length; bgG /= borderPts.length; bgB /= borderPts.length;
 
+    // BFS flood-fill from edges to mark connected background pixels
+    const isBg = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let qHead = 0, qTail = 0;
+    const pushIfBg = (x, y) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const p = y * w + x;
+      if (isBg[p]) return;
+      const i = p * 4;
+      const dist = Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB);
+      if (dist < 44) {
+        isBg[p] = 1;
+        queue[qTail++] = p;
+      }
+    };
+
+    for (let x = 0; x < w; x++) { pushIfBg(x, 0); pushIfBg(x, h - 1); }
+    for (let y = 0; y < h; y++) { pushIfBg(0, y); pushIfBg(w - 1, y); }
+    while (qHead < qTail) {
+      const p = queue[qHead++];
+      const x = p % w, y = (p / w) | 0;
+      pushIfBg(x + 1, y); pushIfBg(x - 1, y);
+      pushIfBg(x, y + 1); pushIfBg(x, y - 1);
+    }
+
+    // Paint background pure white & compute tight foreground bounding box + Lab color stats
     let minX = w, minY = h, maxX = 0, maxY = 0, fgCount = 0;
-    let rSum = 0, gSum = 0, bSum = 0;
+    let rSum = 0, gSum = 0, bSum = 0, colorSamples = 0;
     let leftHalfFg = 0, rightHalfFg = 0, centerColFg = 0;
-    let lowerSplitLeft = 0, lowerSplitRight = 0, lowerCenterGap = 0;
-    let edgeDiffSum = 0, edgeSamples = 0;
+    let lowerLeft = 0, lowerRight = 0, lowerGap = 0;
+    let edgeDiffSum = 0;
 
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        const r = d[i], g = d[i + 1], b = d[i + 2];
-        const distBg = Math.hypot(r - bgR, g - bgG, b - bgB);
-        const isBrightWhite = r > 238 && g > 238 && b > 238;
-        const isFg = distBg > 32 && !isBrightWhite;
-        if (isFg) {
+        const p = y * w + x;
+        const i = p * 4;
+        if (isBg[p]) {
+          d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255;
+        } else {
           fgCount++;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
           if (y > maxY) maxY = y;
+
+          const r = d[i], g = d[i + 1], b = d[i + 2];
           if (x > w * 0.22 && x < w * 0.78 && y > h * 0.22 && y < h * 0.78) {
-            rSum += r; gSum += g; bSum += b;
-            edgeSamples++;
-            if (x + 2 < w) {
-              const j = (y * w + (x + 2)) * 4;
+            rSum += r; gSum += g; bSum += b; colorSamples++;
+            if (x + 2 < w && !isBg[p + 2]) {
+              const j = i + 8;
               edgeDiffSum += Math.abs(r - d[j]) + Math.abs(g - d[j + 1]) + Math.abs(b - d[j + 2]);
             }
           }
@@ -178,12 +193,29 @@ window.CrinkleML = (() => {
           else centerColFg++;
 
           if (y > h * 0.55) {
-            if (x < w * 0.45) lowerSplitLeft++;
-            else if (x > w * 0.55) lowerSplitRight++;
-            else lowerCenterGap++;
+            if (x < w * 0.45) lowerLeft++;
+            else if (x > w * 0.55) lowerRight++;
+            else lowerGap++;
           }
         }
       }
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    // Tight crop onto clean white canvas with 12px padding (matching ImageStorageManager)
+    let outCanvas = srcCanvas;
+    if (fgCount > (w * h) * 0.03 && maxX > minX && maxY > minY) {
+      const pad = 12;
+      const cx0 = Math.max(0, minX - pad), cy0 = Math.max(0, minY - pad);
+      const cw = Math.min(w - cx0, maxX - minX + 1 + pad * 2);
+      const ch = Math.min(h - cy0, maxY - minY + 1 + pad * 2);
+      outCanvas = document.createElement("canvas");
+      outCanvas.width = cw;
+      outCanvas.height = ch;
+      const octx = outCanvas.getContext("2d");
+      octx.fillStyle = "#FFFFFF";
+      octx.fillRect(0, 0, cw, ch);
+      octx.drawImage(srcCanvas, cx0, cy0, cw, ch, 0, 0, cw, ch);
     }
 
     const boxW = Math.max(1, maxX - minX + 1);
@@ -191,17 +223,33 @@ window.CrinkleML = (() => {
     const elongation = boxH / boxW;
     const fillRatio = fgCount / Math.max(1, boxW * boxH);
     const twoSideBySideBlobs = leftHalfFg > fgCount * 0.25 && rightHalfFg > fgCount * 0.25 && centerColFg < fgCount * 0.08;
-    const hasSplitLegs = !twoSideBySideBlobs && lowerSplitLeft > fgCount * 0.14 && lowerSplitRight > fgCount * 0.14 && lowerCenterGap < (lowerSplitLeft + lowerSplitRight) * 0.25 && elongation > 1.15;
-    const isCheckedPattern = edgeSamples > 20 && (edgeDiffSum / edgeSamples) > 42;
+    const hasSplitLegs = !twoSideBySideBlobs && lowerLeft > fgCount * 0.14 && lowerRight > fgCount * 0.14 && lowerGap < (lowerLeft + lowerRight) * 0.25 && elongation > 1.15;
+    const isCheckedPattern = colorSamples > 20 && (edgeDiffSum / colorSamples) > 42;
+    const primary = colorSamples > 0 ? matchClosestColor(rSum / colorSamples, gSum / colorSamples, bSum / colorSamples) : FASHION_PALETTE[5];
 
-    const primary = edgeSamples > 0
-      ? matchClosestColor(rSum / edgeSamples, gSum / edgeSamples, bSum / edgeSamples)
-      : FASHION_PALETTE[5];
-
-    return { elongation, fillRatio, hasSplitLegs, twoSideBySideBlobs, isCheckedPattern, primary, pattern: isCheckedPattern ? "Checked" : "Solid" };
+    return {
+      cutoutCanvas: outCanvas,
+      stats: { elongation, fillRatio, hasSplitLegs, twoSideBySideBlobs, isCheckedPattern, primary, pattern: isCheckedPattern ? "Checked" : "Solid" }
+    };
   }
 
-  function runTFLiteOnCanvas(model, canvas) {
+  function rotateCanvas(src, deg) {
+    if (!deg || deg % 360 === 0) return src;
+    const rad = (deg * Math.PI) / 180;
+    const swap = deg % 180 !== 0;
+    const c = document.createElement("canvas");
+    c.width = swap ? src.height : src.width;
+    c.height = swap ? src.width : src.height;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  }
+
+  function runTFLiteSingle(model, canvas) {
     return window.tf.tidy(() => {
       const letterbox = document.createElement("canvas");
       letterbox.width = 224;
@@ -214,12 +262,11 @@ window.CrinkleML = (() => {
       const dh = Math.max(8, Math.round(canvas.height * scale));
       lctx.drawImage(canvas, Math.round((224 - dw) / 2), Math.round((224 - dh) / 2), dw, dh);
 
-      const input = window.tf.browser.fromPixels(letterbox).toFloat().expandDims(0); // [1,224,224,3] in [0..255]
+      const input = window.tf.browser.fromPixels(letterbox).toFloat().expandDims(0);
       const rawOut = model.predict(input);
-      const tensors = Array.isArray(rawOut) ? rawOut : Object.values(rawOut);
+      const tensors = Array.isArray(rawOut) ? rawOut : (rawOut.dataSync ? [rawOut] : Object.values(rawOut));
 
-      let classProbs = null;
-      let oriProbs = null;
+      let classProbs = null, oriProbs = null;
       for (const t of tensors) {
         const len = t.size;
         const data = t.dataSync();
@@ -230,45 +277,59 @@ window.CrinkleML = (() => {
     });
   }
 
+  // Exact 4-angle TTA matching runFashionNeuralTta in OnDeviceVisionAnalyzer.kt
+  function runFashionNeuralTta(model, canvas) {
+    const nClasses = FASHION_CLASSES.length;
+    const sumProbs = new Float32Array(nClasses);
+    const maxProbs = new Float32Array(nClasses);
+    const angles = [0, 90, 180, 270];
+    let weightSum = 0;
+
+    for (const angle of angles) {
+      const rot = rotateCanvas(canvas, angle);
+      const { classProbs } = runTFLiteSingle(model, rot);
+      if (!classProbs) continue;
+      const w = angle === 0 ? 1.35 : 0.88;
+      weightSum += w;
+      for (let j = 0; j < nClasses; j++) {
+        sumProbs[j] += classProbs[j] * w;
+        if (classProbs[j] > maxProbs[j]) maxProbs[j] = classProbs[j];
+      }
+    }
+    if (weightSum === 0) return null;
+    const out = new Float32Array(nClasses);
+    for (let j = 0; j < nClasses; j++) {
+      out[j] = 0.72 * (sumProbs[j] / weightSum) + 0.28 * maxProbs[j];
+    }
+    return out;
+  }
+
   function classifyGarmentWithNeuralFusion(probs, stats) {
     const p = Float32Array.from(probs);
     const idx = (n) => CLASS_INDEX[n] ?? 0;
     const prob = (n) => p[idx(n)] || 0;
 
     if (stats.elongation < 1.95 && stats.fillRatio > 0.30) {
-      p[idx("Tie")] = 0;
-      p[idx("Belt")] = 0;
+      p[idx("Tie")] = 0; p[idx("Belt")] = 0;
     }
-
     const rawFootwear = prob("Sandals") + prob("CasualShoes") + prob("Sneakers");
     if (stats.hasSplitLegs && rawFootwear < 0.35) {
       if (stats.elongation < 1.24 && prob("Shorts") >= 0.08 && prob("Shorts") >= prob("Jeans") * 0.4) {
         p[idx("Shorts")] += 0.50;
       } else if (prob("Jeans") + prob("Trousers") + prob("Shorts") >= 0.14) {
-        const jP = prob("Jeans"), tP = prob("Trousers");
-        const denom = Math.max(0.01, jP + tP);
+        const jP = prob("Jeans"), tP = prob("Trousers"), denom = Math.max(0.01, jP + tP);
         p[idx("Jeans")] += 0.65 * ((jP + 0.01) / (denom + 0.02));
         p[idx("Trousers")] += 0.65 * ((tP + 0.01) / (denom + 0.02));
       }
     }
-
     if (stats.twoSideBySideBlobs && !stats.hasSplitLegs) {
-      p[idx("Sandals")] *= 1.35;
-      p[idx("CasualShoes")] *= 1.35;
-      p[idx("Sneakers")] *= 1.35;
+      p[idx("Sandals")] *= 1.35; p[idx("CasualShoes")] *= 1.35; p[idx("Sneakers")] *= 1.35;
     }
-
-    const rawBottom = prob("Jeans") + prob("Trousers");
-    const rawSkirt = prob("Skirt");
+    const rawBottom = prob("Jeans") + prob("Trousers"), rawSkirt = prob("Skirt");
     if (stats.isCheckedPattern && !stats.hasSplitLegs && !stats.twoSideBySideBlobs && stats.elongation < 1.38 && rawBottom < 0.35 && rawSkirt < 0.65) {
-      p[idx("Cap")] *= 0.20;
-      p[idx("Skirt")] *= 0.35;
-      p[idx("CasualShirt")] += 0.30;
+      p[idx("Cap")] *= 0.20; p[idx("Skirt")] *= 0.35; p[idx("CasualShirt")] += 0.30;
     }
-
-    if (stats.elongation >= 1.24 && prob("Jeans") >= 0.36 && prob("CasualShirt") < 0.15) {
-      p[idx("Jeans")] += 0.15;
-    }
+    if (stats.elongation >= 1.24 && prob("Jeans") >= 0.36 && prob("CasualShirt") < 0.15) p[idx("Jeans")] += 0.15;
 
     const updatedTop = prob("TShirt") + prob("PoloShirt") + prob("CasualShirt") + prob("Sweater");
     const kurtaScore = prob("KurtaEthnic");
@@ -283,9 +344,7 @@ window.CrinkleML = (() => {
 
     const scores = { TOP: topScore, BOTTOM: bottomScore, OUTERWEAR: outerScore, FOOTWEAR: footScore, ACCESSORY: accScore, ETHNIC: ethnicScore, FULL_BODY: fullScore };
     let bestCat = "TOP", bestVal = -1;
-    for (const [k, v] of Object.entries(scores)) {
-      if (v > bestVal) { bestVal = v; bestCat = k; }
-    }
+    for (const [k, v] of Object.entries(scores)) { if (v > bestVal) { bestVal = v; bestCat = k; } }
 
     let subCat = "Casual Shirt", weight = "ALL_SEASON", formality = "CASUAL", fit = "Regular";
     if (bestCat === "TOP") {
@@ -317,24 +376,7 @@ window.CrinkleML = (() => {
     } else {
       subCat = "Dress"; weight = "LIGHT_SUMMER"; formality = "SMART_CASUAL";
     }
-
     return { category: bestCat, subCategory: subCat, fabricWeight: weight, formality, fit };
-  }
-
-  function rotateCanvas(src, deg) {
-    if (!deg || deg % 360 === 0) return src;
-    const rad = (deg * Math.PI) / 180;
-    const swap = deg % 180 !== 0;
-    const c = document.createElement("canvas");
-    c.width = swap ? src.height : src.width;
-    c.height = swap ? src.width : src.height;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.translate(c.width / 2, c.height / 2);
-    ctx.rotate(rad);
-    ctx.drawImage(src, -src.width / 2, -src.height / 2);
-    return c;
   }
 
   async function analyzeGarmentFile(file) {
@@ -343,55 +385,55 @@ window.CrinkleML = (() => {
     const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
     const w = Math.max(40, Math.round(bmp.width * scale));
     const h = Math.max(40, Math.round(bmp.height * scale));
-    let canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = w; srcCanvas.height = h;
+    const ctx = srcCanvas.getContext("2d");
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(bmp, 0, 0, w, h);
     bmp.close();
 
+    // Step 1: Cut out border background onto pure white & tight-crop
+    let { cutoutCanvas, stats } = createCleanCutoutAndStats(srcCanvas);
     const model = await ensureModel();
-    let classification = null;
-    let neuralUsed = false;
 
     if (model) {
-      const out = runTFLiteOnCanvas(model, canvas);
-      if (out.oriProbs && out.classProbs) {
+      // Step 2: Orientation prediction on clean cutout
+      const oriPass = runTFLiteSingle(model, cutoutCanvas);
+      if (oriPass.oriProbs && oriPass.classProbs) {
         let bestOri = 0, bestConf = 0;
-        for (let i = 0; i < 4; i++) if (out.oriProbs[i] > bestConf) { bestConf = out.oriProbs[i]; bestOri = i; }
+        for (let i = 0; i < 4; i++) if (oriPass.oriProbs[i] > bestConf) { bestConf = oriPass.oriProbs[i]; bestOri = i; }
         let topIdx = 0;
-        for (let i = 1; i < out.classProbs.length; i++) if (out.classProbs[i] > out.classProbs[topIdx]) topIdx = i;
+        for (let i = 1; i < oriPass.classProbs.length; i++) if (oriPass.classProbs[i] > oriPass.classProbs[topIdx]) topIdx = i;
         const topName = FASHION_CLASSES[topIdx];
         const skipFlip = ["Sandals", "CasualShoes", "Sneakers", "Watch", "Belt", "Sunglasses", "Cap"].includes(topName);
-        if (!(skipFlip && bestOri === 2) && bestOri !== 0 && bestConf >= 0.54) {
-          canvas = rotateCanvas(canvas, (360 - bestOri * 90) % 360);
+        if (!(skipFlip && bestOri === 2) && bestOri !== 0 && bestConf >= 0.50) {
+          cutoutCanvas = rotateCanvas(cutoutCanvas, (360 - bestOri * 90) % 360);
+          stats = createCleanCutoutAndStats(cutoutCanvas).stats;
         }
       }
-      const stats = extractForegroundAndStats(canvas);
-      if (out.classProbs) {
-        classification = classifyGarmentWithNeuralFusion(out.classProbs, stats);
-        neuralUsed = true;
+
+      // Step 3: 4-angle TTA neural classification
+      const ttaProbs = runFashionNeuralTta(model, cutoutCanvas);
+      if (ttaProbs) {
+        const cls = classifyGarmentWithNeuralFusion(ttaProbs, stats);
+        return {
+          name: `${stats.primary.name} ${cls.subCategory}`,
+          category: cls.category,
+          subCategory: cls.subCategory,
+          primaryColor: stats.primary.name,
+          primaryColorHex: stats.primary.hex,
+          pattern: stats.pattern,
+          fabricWeight: cls.fabricWeight,
+          formality: cls.formality,
+          fit: cls.fit,
+          neuralUsed: true,
+          dataUrl: cutoutCanvas.toDataURL("image/jpeg", 0.88)
+        };
       }
-      const name = `${stats.primary.name} ${classification.subCategory}`;
-      return {
-        name,
-        category: classification.category,
-        subCategory: classification.subCategory,
-        primaryColor: stats.primary.name,
-        primaryColorHex: stats.primary.hex,
-        pattern: stats.pattern,
-        fabricWeight: classification.fabricWeight,
-        formality: classification.formality,
-        fit: classification.fit,
-        neuralUsed,
-        dataUrl: canvas.toDataURL("image/jpeg", 0.86)
-      };
     }
 
-    // Geometric + Lab Color fallback if WASM CDN blocked
-    const stats = extractForegroundAndStats(canvas);
+    // Fallback if TFLite WASM couldn't initialize
     let cat = "TOP", sub = "Casual Shirt";
     if (stats.twoSideBySideBlobs) { cat = "FOOTWEAR"; sub = "Sneakers"; }
     else if (stats.hasSplitLegs || stats.elongation > 1.35) { cat = "BOTTOM"; sub = "Trousers"; }
@@ -406,7 +448,7 @@ window.CrinkleML = (() => {
       formality: "CASUAL",
       fit: "Regular",
       neuralUsed: false,
-      dataUrl: canvas.toDataURL("image/jpeg", 0.86)
+      dataUrl: cutoutCanvas.toDataURL("image/jpeg", 0.88)
     };
   }
 

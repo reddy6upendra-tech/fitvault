@@ -378,8 +378,8 @@
       const idx = state.railIdx[railKey] % list.length;
       return `
         <div class="rail-wrap">
-          <div class="rail-head"><span>${label} • ${idx + 1} / ${list.length}</span><span>&lt; SWIPE &gt;</span></div>
-          <div class="rail-track">
+          <div class="rail-head"><span id="rail-label-${railKey}">${label} • ${idx + 1} / ${list.length}</span><span>&lt; SWIPE &gt;</span></div>
+          <div class="rail-track" data-track="${railKey}" data-label="${label}" data-len="${list.length}">
             ${list.map((p, i) => `
               <div class="rail-item ${i === idx ? "" : "dim"}" data-rail-key="${railKey}" data-rail-i="${i}">
                 <div class="rail-img-box"><img src="${p.dataUrl}" alt="${esc(p.name)}"></div>
@@ -849,8 +849,44 @@
     document.querySelectorAll("[data-occ]").forEach((b) => { b.onclick = () => { state.occasion = b.dataset.occ; render(); }; });
     const cdt = $("#btn-cooldown-toggle");
     if (cdt) cdt.onclick = () => { state.includeCooldown = !state.includeCooldown; render(); };
+    document.querySelectorAll("[data-track]").forEach((track) => {
+      const key = track.dataset.track;
+      const label = track.dataset.label;
+      const len = Number(track.dataset.len) || 1;
+      const cards = track.querySelectorAll(".rail-item");
+      const getStep = () => (cards[0] ? cards[0].offsetWidth + 12 : track.clientWidth);
+      const targetIdx = (state.railIdx[key] || 0) % len;
+      if (cards[0]) {
+        track.scrollTo({ left: targetIdx * getStep(), behavior: "auto" });
+      }
+      let rafId = null;
+      track.addEventListener("scroll", () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          const step = getStep();
+          if (step <= 0) return;
+          const idx = Math.max(0, Math.min(len - 1, Math.round(track.scrollLeft / step)));
+          if (state.railIdx[key] !== idx) {
+            state.railIdx[key] = idx;
+            const lbl = document.getElementById(`rail-label-${key}`);
+            if (lbl) lbl.textContent = `${label} • ${idx + 1} / ${len}`;
+            cards.forEach((c, ci) => c.classList.toggle("dim", ci !== idx));
+          }
+        });
+      }, { passive: true });
+    });
+
     document.querySelectorAll("[data-rail-key]").forEach((el) => {
-      el.onclick = () => { state.railIdx[el.dataset.railKey] = Number(el.dataset.railI); render(); };
+      el.onclick = () => {
+        const key = el.dataset.railKey;
+        const idx = Number(el.dataset.railI);
+        state.railIdx[key] = idx;
+        const track = document.querySelector(`[data-track="${key}"]`);
+        const card = track && track.querySelector(".rail-item");
+        if (track && card) {
+          track.scrollTo({ left: idx * (card.offsetWidth + 12), behavior: "smooth" });
+        }
+      };
     });
     const shuf = $("#btn-shuffle");
     if (shuf) shuf.onclick = () => {
