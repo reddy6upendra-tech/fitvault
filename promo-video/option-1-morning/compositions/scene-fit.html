@@ -1,0 +1,81 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F6F2EA;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 190px;
+      height: 1120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .caption {
+      font-family: 'EB Garamond', serif;
+      font-size: 62px;
+      font-weight: 700;
+      text-align: center;
+      color: #181512;
+    }
+    .stage {
+      position: relative;
+      width: 480px;
+      height: 940px;
+    }
+    .phone-frame {
+      position: absolute;
+      inset: 0;
+      border-radius: 42px;
+      border: 10px solid #181512;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 28px 64px rgba(24, 21, 18, 0.16);
+    }
+    .phone-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .tap-ring {
+      position: absolute;
+      left: 50%;
+      top: 325px;
+      width: 68px;
+      height: 68px;
+      margin-left: -34px;
+      border-radius: 999px;
+      border: 5px solid #5B7356;
+      background: rgba(91, 115, 86, 0.22);
+      pointer-events: none;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-fit" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o1-fit-cap" class="caption">Pick occasion. Tap Shuffle.</div>
+      <div class="stage">
+        <div id="o1-fit-phone" class="phone-frame">
+          <img src="assets/screenshots/screen-fit-flatlay.png" alt="Attire Today's Fit flat-lay generator" />
+        </div>
+        <div id="o1-tap" class="tap-ring"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o1-fit-cap", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.1);
+    tl.fromTo("#o1-fit-phone", { opacity: 0.9, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 0);
+    tl.fromTo("#o1-tap", { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1.15, duration: 0.35, ease: "power2.out" }, 1.5);
+    tl.to("#o1-tap", { opacity: 0, scale: 1.6, duration: 0.3, ease: "power2.out" }, 1.9);
+    window.__timelines["scene-fit"] = tl;
+  </script>
+</template>

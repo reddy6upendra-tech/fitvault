@@ -1,0 +1,72 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F6F2EA;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 190px;
+      height: 1120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header {
+      text-align: center;
+    }
+    .brand-title {
+      font-family: 'EB Garamond', serif;
+      font-size: 76px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #181512;
+      margin: 0;
+    }
+    .pills {
+      margin-top: 16px;
+      font-size: 32px;
+      font-weight: 600;
+      color: #496144;
+    }
+    .phone-frame {
+      width: 470px;
+      height: 920px;
+      border-radius: 42px;
+      border: 10px solid #181512;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 28px 64px rgba(24, 21, 18, 0.16);
+    }
+    .phone-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-reveal" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o1-rev-head" class="header">
+        <h1 class="brand-title">Attire</h1>
+        <div class="pills">Zero Account • Zero Cloud • Free</div>
+      </div>
+      <div id="o1-rev-phone" class="phone-frame">
+        <img src="assets/screenshots/screen-onboarding.png" alt="Attire zero-login onboarding" />
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o1-rev-head", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1);
+    tl.fromTo("#o1-rev-phone", { opacity: 0, y: 80, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 0.4);
+    window.__timelines["scene-reveal"] = tl;
+  </script>
+</template>

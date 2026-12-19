@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Attire — The Pocket Flat-Lay Machine</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+</head>
+<body style="margin:0;padding:0;background:#EFEAE0;overflow:hidden;">
+  <div
+    id="root"
+    data-composition-id="main"
+    data-start="0"
+    data-duration="26.4"
+    data-width="1080"
+    data-height="1920"
+    data-fps="30"
+  >
+    <div id="scene-hook" data-composition-id="scene-hook" data-composition-src="compositions/scene-hook.html" data-start="0" data-duration="5.85" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-cutout" data-composition-id="scene-cutout" data-composition-src="compositions/scene-cutout.html" data-start="5.85" data-duration="6.0" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-shuffle" data-composition-id="scene-shuffle" data-composition-src="compositions/scene-shuffle.html" data-start="11.85" data-duration="5.35" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-payoff" data-composition-id="scene-payoff" data-composition-src="compositions/scene-payoff.html" data-start="17.2" data-duration="3.9" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-cta" data-composition-id="scene-cta" data-composition-src="compositions/scene-cta.html" data-start="21.1" data-duration="5.3" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+
+    <audio id="vo-01" class="clip" src="assets/audio/vo_01_hook.wav" data-start="0.15" data-duration="5.59" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-02" class="clip" src="assets/audio/vo_02_cutout.wav" data-start="6.0" data-duration="5.76" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-03" class="clip" src="assets/audio/vo_03_shuffle.wav" data-start="12.0" data-duration="5.08" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-04" class="clip" src="assets/audio/vo_04_payoff.wav" data-start="17.35" data-duration="3.61" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-05" class="clip" src="assets/audio/vo_05_cta.wav" data-start="21.25" data-duration="3.91" data-track-index="2" data-volume="1.0"></audio>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = gsap.timeline({ paused: true });
+  </script>
+</body>
+</html>

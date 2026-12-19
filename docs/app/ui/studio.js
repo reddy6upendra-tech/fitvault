@@ -1,8 +1,13 @@
 /* StudioScreen.kt 1:1 — Pro Banner, Style DNA, Closet Gap/Shop, Trip Capsule, Settings, Guide, Feedback */
+import { calculateColorBalance } from "../ml/color.js";
 import { esc, isPro } from "./components.js";
 
 export function renderStudioScreen(state) {
   const pro = isPro(state);
+  const items = state.items || [];
+  const totalValue = items.reduce((s, it) => s + (Number(it.price) || 0), 0);
+  const unworn = items.filter((it) => !it.wearCount).length;
+  const balance = calculateColorBalance(items);
   return `
     <div class="brutal-card ${pro ? "lime" : "yellow"}">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -10,10 +15,17 @@ export function renderStudioScreen(state) {
         <span class="status-badge ${pro ? "lime" : ""}">${pro ? "ACTIVE" : "FREE"}</span>
       </div>
       <div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px">
-        ${pro ? "Weekly Planner, Closet Gap, Trip Capsule, Wear Insights & JSON Backup unlocked." : "Unlock Weekly Planner, Closet Gap, Trip Capsule, Insights & JSON Backup."}
+        ${pro ? "All studio tools unlocked: Smart Gaps, Trip Capsule, Wear ROI, Weekly Planner &amp; Backup." : "Unlock Smart Closet Gaps, Day-by-Day Trip Capsules, Wear ROI Insights &amp; Weekly Planning."}
       </div>
       ${pro ? "" : `<button class="brutal-btn full" id="btn-open-pro">Upgrade to Crinkle Pro</button>`}
     </div>
+
+    ${items.length ? `
+    <div class="brutal-card" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+      <div><div class="serif" style="font-size:1.2rem;font-weight:700">${balance.matchScore}%</div><div style="font-size:0.7rem;color:var(--muted)">Color Balance</div></div>
+      <div><div class="serif" style="font-size:1.2rem;font-weight:700">${unworn}</div><div style="font-size:0.7rem;color:var(--muted)">Unworn Pieces</div></div>
+      <div><div class="serif" style="font-size:1.2rem;font-weight:700">${balance.neutralPercent}%</div><div style="font-size:0.7rem;color:var(--muted)">Neutrals</div></div>
+    </div>` : ""}
 
     <button class="studio-row" data-nav="studio_profile">
       <div><strong>Style DNA Profile</strong><div style="font-size:0.78rem;color:var(--muted)">${esc(state.profile.styleGender)} • ${esc(state.profile.undertone)}</div></div>

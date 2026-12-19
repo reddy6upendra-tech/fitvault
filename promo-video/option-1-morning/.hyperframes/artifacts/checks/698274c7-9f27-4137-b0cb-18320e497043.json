@@ -1,0 +1,513 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "missing_gsap_script",
+        "severity": "error",
+        "message": "Composition uses GSAP but no GSAP script is loaded. The animation will not run.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\reddy\\OneDrive\\Desktop\\wardrobe\\promo-video\\option-1-morning\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add <script src=\"https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js\"></script> before your animation script."
+      }
+    ],
+    "filesScanned": 8
+  },
+  "runtime": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "page_error",
+        "severity": "error",
+        "message": "Cannot read properties of undefined (reading 'timeline')",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "44.6",
+          "data-width": "1080",
+          "data-height": "1920",
+          "data-fps": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0
+      }
+    ]
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 8,
+    "infoCount": 0,
+    "findings": [
+      {
+        "selector": "#o1-h1",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 210.34,
+          "y": 794.05,
+          "width": 659.32,
+          "height": 100
+        },
+        "time": 2.478,
+        "rect": {
+          "left": 210.34,
+          "top": 794.05,
+          "right": 869.66,
+          "bottom": 894.05,
+          "width": 659.32,
+          "height": 100
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "40 shirts in the closet.",
+        "message": "<div> \"40 shirts in the closet.\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 2.478,
+        "lastSeen": 2.478,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          2.478
+        ]
+      },
+      {
+        "selector": "#o1-b1 > span:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-tension.html",
+        "bbox": {
+          "x": 791.59,
+          "y": 628.5,
+          "width": 134.41,
+          "height": 37
+        },
+        "time": 7.433,
+        "rect": {
+          "left": 791.59,
+          "top": 628.5,
+          "right": 926,
+          "bottom": 665.5,
+          "width": 134.41,
+          "height": 37
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "REQUIRED",
+        "message": "<span> \"REQUIRED\" is outside the safe area: YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 7.433,
+        "lastSeen": 12.389,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          7.433,
+          12.389
+        ]
+      },
+      {
+        "selector": "#o1-b2 > span:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-tension.html",
+        "bbox": {
+          "x": 791.59,
+          "y": 797.5,
+          "width": 134.41,
+          "height": 37
+        },
+        "time": 7.433,
+        "rect": {
+          "left": 791.59,
+          "top": 797.5,
+          "right": 926,
+          "bottom": 834.5,
+          "width": 134.41,
+          "height": 37
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "$10 / MO",
+        "message": "<span> \"$10 / MO\" is outside the safe area: YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 7.433,
+        "lastSeen": 12.389,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          7.433,
+          12.389
+        ]
+      },
+      {
+        "selector": "#o1-b3 > span:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-tension.html",
+        "bbox": {
+          "x": 808.39,
+          "y": 966.5,
+          "width": 117.61,
+          "height": 37
+        },
+        "time": 7.433,
+        "rect": {
+          "left": 808.39,
+          "top": 966.5,
+          "right": 926,
+          "bottom": 1003.5,
+          "width": 117.61,
+          "height": 37
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "TRACKED",
+        "message": "<span> \"TRACKED\" is outside the safe area: TikTok (right edge), YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 7.433,
+        "lastSeen": 12.389,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          7.433,
+          12.389
+        ]
+      },
+      {
+        "selector": "h1.brand-title",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-reveal.html",
+        "bbox": {
+          "x": 444.08,
+          "y": 190,
+          "width": 191.83,
+          "height": 100
+        },
+        "time": 17.344,
+        "rect": {
+          "left": 444.08,
+          "top": 190,
+          "right": 635.91,
+          "bottom": 290,
+          "width": 191.83,
+          "height": 100
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Attire",
+        "message": "<h1> \"Attire\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 17.344,
+        "lastSeen": 17.344,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          17.344
+        ]
+      },
+      {
+        "selector": "#o1-up-cap",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-upload.html",
+        "bbox": {
+          "x": 185.66,
+          "y": 184,
+          "width": 708.67,
+          "height": 80
+        },
+        "time": 22.3,
+        "rect": {
+          "left": 185.66,
+          "top": 184,
+          "right": 894.33,
+          "bottom": 264,
+          "width": 708.67,
+          "height": 80
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Bulk import up to 20 items",
+        "message": "<div> \"Bulk import up to 20 items\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 22.3,
+        "lastSeen": 27.256,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          22.3,
+          27.256
+        ]
+      },
+      {
+        "selector": "#o1-fit-cap",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-fit.html",
+        "bbox": {
+          "x": 198.09,
+          "y": 190,
+          "width": 683.82,
+          "height": 80
+        },
+        "time": 32.211,
+        "rect": {
+          "left": 198.09,
+          "top": 190,
+          "right": 881.91,
+          "bottom": 270,
+          "width": 683.82,
+          "height": 80
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Pick occasion. Tap Shuffle.",
+        "message": "<div> \"Pick occasion. Tap Shuffle.\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 32.211,
+        "lastSeen": 32.211,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          32.211
+        ]
+      },
+      {
+        "selector": "#o1-pay-cap",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-payoff.html",
+        "bbox": {
+          "x": 189.44,
+          "y": 190,
+          "width": 701.11,
+          "height": 78
+        },
+        "time": 37.167,
+        "rect": {
+          "left": 189.44,
+          "top": 190,
+          "right": 890.55,
+          "bottom": 268,
+          "width": 701.11,
+          "height": 78
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Tap to swap. Log your wear.",
+        "message": "<div> \"Tap to swap. Log your wear.\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 37.167,
+        "lastSeen": 37.167,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          37.167
+        ]
+      }
+    ],
+    "duration": 44.6,
+    "samples": [
+      2.478,
+      7.433,
+      12.389,
+      17.344,
+      22.3,
+      27.256,
+      32.211,
+      37.167,
+      42.122,
+      44.567
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 8,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      2.478,
+      12.389,
+      22.3,
+      32.211,
+      42.122
+    ],
+    "checked": 16,
+    "passed": 16
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 6,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 7.25 s (0.00–7.25 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "seconds": 7.246,
+        "floorSeconds": 3,
+        "until": 7.246
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 7.12 s (7.37–14.49 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 7.371,
+        "seconds": 7.121,
+        "floorSeconds": 3,
+        "until": 14.492
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 4.37 s (14.62–18.99 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 14.617,
+        "seconds": 4.372,
+        "floorSeconds": 3,
+        "until": 18.989
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 8.75 s (19.11–27.86 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 19.114,
+        "seconds": 8.745,
+        "floorSeconds": 3,
+        "until": 27.859
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 5.37 s (27.98–33.36 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 27.984,
+        "seconds": 5.372,
+        "floorSeconds": 3,
+        "until": 33.356
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 5.00 s (33.48–38.48 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 33.481,
+        "seconds": 4.997,
+        "floorSeconds": 3,
+        "until": 38.478
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 357
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

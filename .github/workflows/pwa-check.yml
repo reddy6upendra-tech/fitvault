@@ -1,0 +1,64 @@
+name: PWA & Backend Checks
+
+on:
+  push:
+    paths:
+      - "docs/**"
+      - ".github/workflows/pwa-check.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+
+jobs:
+  validate-pwa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JS syntax & manifest JSON
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            const manifest = JSON.parse(fs.readFileSync("docs/app/manifest.webmanifest", "utf8"));
+            if (!manifest.name || !manifest.start_url) throw new Error("Invalid manifest.webmanifest");
+            console.log("Manifest OK:", manifest.short_name);
+          '
+          node --check docs/app/sw.js
+          node --check docs/setup/google-apps-script.js
+          for f in docs/app/*.js docs/app/db/*.js docs/app/ml/*.js docs/app/engines/*.js docs/app/ui/*.js; do
+            [ -f "$f" ] && node --check "$f"
+          done
+          echo "All JS syntax checks passed."
+
+      - name: Smoke-test PWA color & offline engines
+        run: |
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { matchClosestColor, colorPairScore, calculateColorBalance } from "./docs/app/ml/color.js";
+            import { railPools, scoreOutfitHarmony } from "./docs/app/engines/stylist.js";
+            import { computeClosetGaps } from "./docs/app/engines/gap.js";
+            import { buildTripCapsule } from "./docs/app/engines/packing.js";
+
+            assert.equal(matchClosestColor(244, 244, 245).name, "White");
+            assert.ok(colorPairScore("White", "Navy") >= 9);
+            const items = [
+              { id: "1", category: "TOP", primaryColor: "White", primaryColorHex: "#F4F4F5", availabilityStatus: "CLEAN", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", pattern: "Solid", wearCount: 0, lastWornAt: 0 },
+              { id: "2", category: "BOTTOM", primaryColor: "Navy", primaryColorHex: "#1D3256", availabilityStatus: "CLEAN", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", pattern: "Solid", wearCount: 0, lastWornAt: 0 },
+              { id: "3", category: "FOOTWEAR", primaryColor: "Black", primaryColorHex: "#171717", availabilityStatus: "CLEAN", formality: "EVERYDAY", fabricWeight: "ALL_SEASON", pattern: "Solid", wearCount: 0, lastWornAt: 0 }
+            ];
+            const pools = railPools(items, {}, false, "Smart Casual", { undertone: "Warm", tempC: 24 });
+            assert.equal(pools.TOP.length, 1);
+            assert.ok(scoreOutfitHarmony(items[0], items[1], items[2], { occasion: "Smart Casual" }) > 30);
+            const bal = calculateColorBalance(items);
+            assert.ok(bal.matchScore >= 70);
+            const gaps = computeClosetGaps(items);
+            assert.ok(gaps.length >= 4 && gaps[0].unlocksCount >= 0);
+            const cap = buildTripCapsule(items, 4, "Mild");
+            assert.equal(cap.daySchedule.length, 4);
+            console.log("PWA engine smoke tests PASSED.");
+          '

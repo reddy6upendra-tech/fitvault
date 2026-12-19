@@ -1,0 +1,62 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background-color: #EFEAE0;
+      background-image: linear-gradient(rgba(24, 21, 18, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(24, 21, 18, 0.05) 1px, transparent 1px);
+      background-size: 60px 60px;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 190px;
+      height: 1120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .caption {
+      font-family: 'EB Garamond', serif;
+      font-size: 62px;
+      font-weight: 700;
+      text-align: center;
+      color: #181512;
+    }
+    .flatlay-card {
+      width: 660px;
+      height: 920px;
+      border-radius: 36px;
+      border: 6px solid #181512;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 32px 72px rgba(24, 21, 18, 0.2);
+    }
+    .flatlay-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 84%;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-payoff" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o3-p-cap" class="caption">Ready in seconds. 100% offline.</div>
+      <div id="o3-p-card" class="flatlay-card">
+        <img src="assets/screenshots/screen-fit-flatlay.png" alt="Finished Flat-Lay Outfit Card" />
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o3-p-cap", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.05);
+    tl.fromTo("#o3-p-card", { opacity: 0, scale: 0.88 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.2)" }, 0.15);
+    window.__timelines["scene-payoff"] = tl;
+  </script>
+</template>

@@ -1,0 +1,59 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F6F2EA;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 190px;
+      height: 1120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .caption {
+      font-family: 'EB Garamond', serif;
+      font-size: 60px;
+      font-weight: 700;
+      text-align: center;
+      color: #181512;
+    }
+    .phone-frame {
+      width: 470px;
+      height: 920px;
+      border-radius: 42px;
+      border: 10px solid #181512;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 28px 64px rgba(24, 21, 18, 0.16);
+    }
+    .phone-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-dna" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o2-dna-cap" class="caption">Style DNA &amp; Clean / Laundry Filter</div>
+      <div id="o2-dna-phone" class="phone-frame">
+        <img src="assets/screenshots/screen-closet.png" alt="Attire Closet Vault Clean and Laundry filter" />
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o2-dna-cap", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.1);
+    tl.fromTo("#o2-dna-phone", { opacity: 0.85, scale: 0.95 }, { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" }, 0.15);
+    window.__timelines["scene-dna"] = tl;
+  </script>
+</template>

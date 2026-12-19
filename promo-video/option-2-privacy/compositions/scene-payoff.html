@@ -1,0 +1,59 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F6F2EA;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 190px;
+      height: 1120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .caption {
+      font-family: 'EB Garamond', serif;
+      font-size: 60px;
+      font-weight: 700;
+      text-align: center;
+      color: #181512;
+    }
+    .share-card {
+      width: 660px;
+      height: 920px;
+      border-radius: 36px;
+      border: 6px solid #181512;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 32px 72px rgba(24, 21, 18, 0.2);
+    }
+    .share-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 84%;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-payoff" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o2-pay-cap" class="caption">Share Editorial Lookbook Cards</div>
+      <div id="o2-pay-card" class="share-card">
+        <img src="assets/screenshots/screen-fit-flatlay.png" alt="Attire Editorial Share Card" />
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o2-pay-cap", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3 }, 0.05);
+    tl.fromTo("#o2-pay-card", { opacity: 0, scale: 0.88 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.2)" }, 0.15);
+    window.__timelines["scene-payoff"] = tl;
+  </script>
+</template>

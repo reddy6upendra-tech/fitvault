@@ -1,0 +1,79 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background-color: #EFEAE0;
+      background-image: linear-gradient(rgba(24, 21, 18, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(24, 21, 18, 0.05) 1px, transparent 1px);
+      background-size: 60px 60px;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 190px;
+      height: 1120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .caption {
+      font-family: 'EB Garamond', serif;
+      font-size: 62px;
+      font-weight: 700;
+      text-align: center;
+      color: #181512;
+      line-height: 1.08;
+    }
+    .stage {
+      position: relative;
+      width: 480px;
+      height: 920px;
+      border-radius: 42px;
+      border: 10px solid #181512;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 28px 64px rgba(24, 21, 18, 0.16);
+    }
+    .stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .scan-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 10px;
+      background: #5B7356;
+      box-shadow: 0 8px 24px rgba(91, 115, 86, 0.55);
+    }
+  </style>
+  <div id="root" data-composition-id="scene-hook" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o3-h-cap" class="caption">Messy closet → Styled flat-lay</div>
+      <div class="stage">
+        <img id="o3-h-img1" src="assets/screenshots/screen-upload-tips.png" alt="Upload to Closet Vault" />
+        <img id="o3-h-img2" src="assets/screenshots/screen-closet.png" alt="Clean Closet Vault cutouts" />
+        <div id="o3-scan" class="scan-bar"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o3-h-cap", { opacity: 1, y: 0 }, { opacity: 1, y: 0, duration: 0.3 }, 0);
+    tl.fromTo("#o3-h-img2", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 2.2);
+    tl.fromTo("#o3-scan", { y: 0, opacity: 0 }, { y: 920, opacity: 1, duration: 0.55, ease: "power2.inOut" }, 2.0);
+    tl.to("#o3-scan", { opacity: 0, duration: 0.2 }, 2.55);
+    window.__timelines["scene-hook"] = tl;
+  </script>
+</template>

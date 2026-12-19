@@ -46,11 +46,6 @@
       <h1 class="serif" style="font-size: clamp(1.9rem, 4vw, 2.5rem); margin: 10px 0 6px;">Unlock Crinkle Pro</h1>
       <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Cost-Per-Wear &amp; Unworn Insights, Closet Gap Calculator, Trip Packing Capsule &amp; Local JSON Backup.</p>
 
-      <div class="curr-toggle" role="group" aria-label="Select currency">
-        <button type="button" class="curr-btn" id="curr-inr">INR (₹)</button>
-        <button type="button" class="curr-btn" id="curr-usd">USD ($)</button>
-      </div>
-
       <div id="plans-list"></div>
 
       <button id="pay-dodo-btn" class="btn sage" style="width:100%; margin-top: 10px;">
@@ -144,8 +139,7 @@
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     const lang = (navigator.language || "").toUpperCase();
     const detectedIndia = tz === "Asia/Kolkata" || tz === "Asia/Calcutta" || lang.endsWith("-IN");
-    let currency = (params.get("currency") || (detectedIndia ? "INR" : "USD")).toUpperCase();
-    if (currency !== "INR") currency = "USD";
+    const currency = detectedIndia ? "INR" : "USD";
     let selectedPlan = params.get("plan") || "yearly";
 
     const PRICING = {
@@ -162,10 +156,6 @@
     };
 
     function renderPlans() {
-      const inrBtn = document.getElementById("curr-inr");
-      const usdBtn = document.getElementById("curr-usd");
-      if (inrBtn) inrBtn.classList.toggle("active", currency === "INR");
-      if (usdBtn) usdBtn.classList.toggle("active", currency === "USD");
       const list = document.getElementById("plans-list");
       list.innerHTML = PRICING[currency].map(p => `
         <div class="plan-row ${selectedPlan === p.key ? "selected" : ""}" role="button" tabindex="0" onclick="window.__pickPlan('${p.key}')">
@@ -178,8 +168,6 @@
       `).join("");
     }
     window.__pickPlan = (k) => { selectedPlan = k; renderPlans(); };
-    document.getElementById("curr-inr").onclick = () => { currency = "INR"; renderPlans(); };
-    document.getElementById("curr-usd").onclick = () => { currency = "USD"; renderPlans(); };
     renderPlans();
 
     document.getElementById("pay-dodo-btn").onclick = () => {

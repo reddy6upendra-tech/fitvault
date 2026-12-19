@@ -1,0 +1,84 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #F6F2EA;
+      font-family: 'Inter', sans-serif;
+      color: #181512;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      top: 220px;
+      height: 1060px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+    }
+    .clock-card {
+      background: #FFFFFF;
+      border: 2px solid #E2D9CA;
+      border-radius: 32px;
+      padding: 44px 72px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(24, 21, 18, 0.08);
+    }
+    .clock-day {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #6B6358;
+      margin-bottom: 12px;
+    }
+    .clock-time {
+      font-family: 'EB Garamond', serif;
+      font-size: 136px;
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: -0.02em;
+      color: #181512;
+    }
+    .hook-headline {
+      font-family: 'EB Garamond', serif;
+      font-size: 76px;
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      text-align: center;
+      color: #181512;
+      max-width: 860px;
+    }
+    .hook-sub {
+      font-family: 'Inter', sans-serif;
+      font-size: 38px;
+      font-weight: 600;
+      color: #5B7356;
+      background: #E4ECE0;
+      padding: 18px 36px;
+      border-radius: 999px;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-hook" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o1-clock" class="clock-card">
+        <div class="clock-day">TUESDAY MORNING</div>
+        <div class="clock-time">7:15 AM</div>
+      </div>
+      <div id="o1-h1" class="hook-headline">40 shirts in the closet.</div>
+      <div id="o1-h2" class="hook-sub">Same 3 every week.</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o1-clock", { opacity: 1, y: 0, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "power3.out" }, 0);
+    tl.fromTo("#o1-h1", { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.2);
+    tl.fromTo("#o1-h2", { opacity: 0, scale: 0.88 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.4)" }, 3.8);
+    window.__timelines["scene-hook"] = tl;
+  </script>
+</template>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Attire — Photos Never Leave Your Phone</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+</head>
+<body style="margin:0;padding:0;background:#181512;overflow:hidden;">
+  <div
+    id="root"
+    data-composition-id="main"
+    data-start="0"
+    data-duration="35.35"
+    data-width="1080"
+    data-height="1920"
+    data-fps="30"
+  >
+    <div id="scene-hook" data-composition-id="scene-hook" data-composition-src="compositions/scene-hook.html" data-start="0" data-duration="3.05" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-tension" data-composition-id="scene-tension" data-composition-src="compositions/scene-tension.html" data-start="3.05" data-duration="4.3" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-reveal" data-composition-id="scene-reveal" data-composition-src="compositions/scene-reveal.html" data-start="7.35" data-duration="6.25" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-dna" data-composition-id="scene-dna" data-composition-src="compositions/scene-dna.html" data-start="13.6" data-duration="6.3" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-fit" data-composition-id="scene-fit" data-composition-src="compositions/scene-fit.html" data-start="19.9" data-duration="6.6" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-payoff" data-composition-id="scene-payoff" data-composition-src="compositions/scene-payoff.html" data-start="26.5" data-duration="3.55" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    <div id="scene-cta" data-composition-id="scene-cta" data-composition-src="compositions/scene-cta.html" data-start="30.05" data-duration="5.3" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+
+    <audio id="vo-01" class="clip" src="assets/audio/vo_01_hook.wav" data-start="0.15" data-duration="2.74" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-02" class="clip" src="assets/audio/vo_02_tension.wav" data-start="3.2" data-duration="4.04" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-03" class="clip" src="assets/audio/vo_03_reveal.wav" data-start="7.5" data-duration="5.98" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-04" class="clip" src="assets/audio/vo_04_proof_dna.wav" data-start="13.75" data-duration="6.02" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-05" class="clip" src="assets/audio/vo_05_proof_fit.wav" data-start="20.05" data-duration="6.34" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-06" class="clip" src="assets/audio/vo_06_payoff.wav" data-start="26.65" data-duration="3.29" data-track-index="2" data-volume="1.0"></audio>
+    <audio id="vo-07" class="clip" src="assets/audio/vo_07_cta.wav" data-start="30.2" data-duration="3.80" data-track-index="2" data-volume="1.0"></audio>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = gsap.timeline({ paused: true });
+  </script>
+</body>
+</html>

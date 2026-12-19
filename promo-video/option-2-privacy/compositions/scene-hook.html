@@ -1,0 +1,51 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #181512;
+      font-family: 'Archivo Black', sans-serif;
+      color: #F6F2EA;
+      overflow: hidden;
+    }
+    .safe-band {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      top: 240px;
+      height: 1020px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
+      gap: 36px;
+    }
+    .slab {
+      background: #24201B;
+      border-left: 14px solid #DFC496;
+      padding: 42px 48px;
+      border-radius: 20px;
+      font-size: 64px;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: #F6F2EA;
+    }
+    .slab span {
+      color: #DFC496;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-hook" data-width="1080" data-height="1920">
+    <div class="safe-band">
+      <div id="o2-s1" class="slab"><span>NO</span> ACCOUNT.</div>
+      <div id="o2-s2" class="slab"><span>NO</span> CLOUD.</div>
+      <div id="o2-s3" class="slab"><span>NO</span> SUBSCRIPTION.</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o2-s1", { opacity: 1, x: -60 }, { opacity: 1, x: 0, duration: 0.22, ease: "power4.out" }, 0);
+    tl.fromTo("#o2-s2", { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.22, ease: "power4.out" }, 0.85);
+    tl.fromTo("#o2-s3", { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.22, ease: "power4.out" }, 1.65);
+    window.__timelines["scene-hook"] = tl;
+  </script>
+</template>

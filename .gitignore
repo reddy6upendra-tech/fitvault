@@ -1,21 +1,16 @@
-# Android & Gradle local files
-*.iml
-.gradle/
-local.properties
-keystore.properties
-*.jks
-*.keystore
-.idea/
-captures/
-.externalNativeBuild/
-.cxx/
-build/
-app/build/
-*.apk
-!docs/downloads/*.apk
-*.aab
-*.ap_
-*.dex
-*.class
+# OS & Editor
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
+
+# Node & Python caches
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+
+# ML scratch outputs
+*.h5
+*.keras
+saved_model/

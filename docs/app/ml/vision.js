@@ -65,11 +65,13 @@ export async function ensureModel() {
         dummy.delete?.();
       } catch (_) { /* ignore warmup failure */ }
       modelStatus = "ready";
+      console.info("[CrinkleML] LiteRT v5 ready (4-head WASM/XNNPACK)");
       return m;
     } catch (e) {
       console.warn("CrinkleML LiteRT load failed:", e);
       modelStatus = "fallback";
       modelError = e?.message || String(e);
+      modelPromise = null; // allow retry on next upload
       return null;
     }
   })();
@@ -212,6 +214,37 @@ function isolatePrimaryComponents(isBg, w, h) {
   return isBg;
 }
 
+function buildBorderBgClusters(d, w, h, maxClusters = 6) {
+  const buckets = new Map();
+  const step = Math.max(2, Math.floor(Math.min(w, h) / 48));
+  const marginX = Math.max(5, Math.floor(w * 0.08));
+  const marginY = Math.max(5, Math.floor(h * 0.08));
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      if (!(x < marginX || x >= w - marginX || y < marginY || y >= h - marginY)) continue;
+      const i = (y * w + x) * 4;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      // 4-bit quantized RGB key groups similar shades of bedsheet / wood / wall
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      let acc = buckets.get(key);
+      if (!acc) { acc = { count: 0, sr: 0, sg: 0, sb: 0 }; buckets.set(key, acc); }
+      acc.count++; acc.sr += r; acc.sg += g; acc.sb += b;
+    }
+  }
+  const ranked = Array.from(buckets.values()).sort((a, b) => b.count - a.count);
+  const clusters = [];
+  for (const bkt of ranked) {
+    if (clusters.length >= maxClusters) break;
+    const r = bkt.sr / bkt.count, g = bkt.sg / bkt.count, b = bkt.sb / bkt.count;
+    const lab = rgbToLab(r, g, b);
+    // Keep only perceptually distinct border clusters
+    if (clusters.every((c) => labDistance(c.lab, lab) >= 12)) {
+      clusters.push({ r, g, b, lab, count: bkt.count });
+    }
+  }
+  return clusters;
+}
+
 function createCleanCutoutAndStats(srcCanvas, options = {}) {
   const skipBgRemoval = Boolean(options.skipBgRemoval);
   const w = srcCanvas.width, h = srcCanvas.height;
@@ -219,29 +252,35 @@ function createCleanCutoutAndStats(srcCanvas, options = {}) {
   const imgData = ctx.getImageData(0, 0, w, h);
   const d = imgData.data;
 
-  const { bgR, bgG, bgB, bgLab, gainR, gainG, gainB } = estimateBorderBackgroundAndWB(d, w, h);
+  const { gainR, gainG, gainB } = estimateBorderBackgroundAndWB(d, w, h);
 
   let isBg = new Uint8Array(w * h);
   if (!skipBgRemoval) {
-    // Perceptual Lab-based flood fill from borders (tolerant to soft indoor shadows)
+    // Fast, zero-download Multi-Cluster CIELAB border flood-fill
+    // Handles multi-tone backgrounds (e.g., patterned blue bedsheets + wooden floors + white walls)
+    const bgClusters = buildBorderBgClusters(d, w, h, 6);
     const queue = new Int32Array(w * h);
     let qHead = 0, qTail = 0;
-    const labTol = 19.5;
-    const rgbTol = 48;
+    const labTol = 20.5;
+    const maxBgDist = (r, g, b) => {
+      let best = Infinity;
+      const pxLab = rgbToLab(r, g, b);
+      for (let k = 0; k < bgClusters.length; k++) {
+        const dl = labDistance(pxLab, bgClusters[k].lab);
+        if (dl < best) best = dl;
+      }
+      return best;
+    };
 
     const pushBg = (x, y) => {
       if (x < 0 || x >= w || y < 0 || y >= h) return;
       const p = y * w + x;
       if (isBg[p]) return;
       const i = p * 4;
-      const r = d[i], g = d[i + 1], b = d[i + 2];
-      const rgbDist = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-      if (rgbDist < rgbTol * 1.45) {
-        const pxLab = rgbToLab(r, g, b);
-        if (labDistance(pxLab, bgLab) <= labTol) {
-          isBg[p] = 1;
-          queue[qTail++] = p;
-        }
+      const dist = maxBgDist(d[i], d[i + 1], d[i + 2]);
+      if (dist <= labTol) {
+        isBg[p] = 1;
+        queue[qTail++] = p;
       }
     };
 
@@ -257,7 +296,7 @@ function createCleanCutoutAndStats(srcCanvas, options = {}) {
     let bgCount = 0;
     for (let p = 0; p < w * h; p++) if (isBg[p]) bgCount++;
     const bgRatio = bgCount / (w * h);
-    if (bgRatio > 0.94 || bgRatio < 0.02) {
+    if (bgRatio > 0.92 || bgRatio < 0.02) {
       // Fall back to keeping original pixels untouched (no destructive wipe)
       isBg = new Uint8Array(w * h);
     } else {
@@ -554,39 +593,6 @@ function applyWbToLetterbox(canvas, wbGain) {
   return lb;
 }
 
-function extractV5Outputs(rawOut) {
-  let classProbs = null, oriProbs = null, patternProbs = null, formalityProbs = null;
-  const assign = (key, t) => {
-    if (!t || !t.dataSync) return;
-    const data = t.dataSync();
-    const mapped = OUTPUT_NAME_TO_HEAD[key] || null;
-    if (mapped === "garment" || (!mapped && t.size === FASHION_CLASSES.length)) {
-      classProbs = softmax(data);
-    } else if (mapped === "pattern" || (!mapped && t.size === PATTERN_CLASSES.length)) {
-      patternProbs = softmax(data);
-    } else if (mapped === "orientation") {
-      oriProbs = softmax(data);
-    } else if (mapped === "formality") {
-      formalityProbs = softmax(data);
-    } else if (t.size === 4) {
-      // Last-resort positional fallback when keys are stripped
-      if (!oriProbs) oriProbs = softmax(data);
-      else if (!formalityProbs) formalityProbs = softmax(data);
-    }
-  };
-
-  if (Array.isArray(rawOut)) {
-    rawOut.forEach((t, idx) => assign(`StatefulPartitionedCall_1:${idx}`, t));
-  } else if (rawOut && rawOut.dataSync) {
-    assign("garment", rawOut);
-  } else if (rawOut && typeof rawOut === "object") {
-    for (const [k, t] of Object.entries(rawOut)) {
-      assign(k, t);
-    }
-  }
-  return { classProbs, oriProbs, patternProbs, formalityProbs };
-}
-
 async function runSingle(model, canvas, wbGain) {
   const lb = applyWbToLetterbox(canvas, wbGain);
   const px = lb.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 224, 224).data;
@@ -600,8 +606,6 @@ async function runSingle(model, canvas, wbGain) {
   const rawOut = await model.run(input);
   input.delete?.();
 
-  // LiteRT returns outputs in signature order: [garment(21), pattern(5), orientation(4), formality(4)]
-  const arr = Array.isArray(rawOut) ? rawOut : Object.values(rawOut);
   const read = (t) => {
     const d = t.toTypedArray();
     const copy = new Float32Array(d);
@@ -609,19 +613,41 @@ async function runSingle(model, canvas, wbGain) {
     return copy;
   };
   let classProbs = null, patternProbs = null, oriProbs = null, formalityProbs = null;
-  if (Array.isArray(rawOut) && rawOut.length === 4) {
-    classProbs = softmax(read(rawOut[0]));
-    patternProbs = softmax(read(rawOut[1]));
-    oriProbs = softmax(read(rawOut[2]));
-    formalityProbs = softmax(read(rawOut[3]));
-  } else {
-    for (const t of arr) {
-      const copy = read(t);
-      if (copy.length === 21) classProbs = softmax(copy);
-      else if (copy.length === 5) patternProbs = softmax(copy);
-      else if (copy.length === 4 && !oriProbs) oriProbs = softmax(copy);
-      else if (copy.length === 4) formalityProbs = softmax(copy);
+  const assign = (key, t) => {
+    const copy = read(t);
+    const mapped = OUTPUT_NAME_TO_HEAD[key] || null;
+    if (mapped === "garment" || (!mapped && copy.length === FASHION_CLASSES.length)) {
+      classProbs = softmax(copy);
+    } else if (mapped === "pattern" || (!mapped && copy.length === PATTERN_CLASSES.length)) {
+      patternProbs = softmax(copy);
+    } else if (mapped === "orientation") {
+      oriProbs = softmax(copy);
+    } else if (mapped === "formality") {
+      formalityProbs = softmax(copy);
+    } else if (copy.length === 4) {
+      if (!formalityProbs) formalityProbs = softmax(copy);
+      else if (!oriProbs) oriProbs = softmax(copy);
     }
+  };
+
+  if (Array.isArray(rawOut)) {
+    // Prefer signature-sorted metadata order when named keys are absent:
+    //   [formality(4), garment(21), orientation(4), pattern(5)]
+    if (rawOut.length === 4 && rawOut[0]?.toTypedArray) {
+      const shapes = rawOut.map((t) => t.toTypedArray ? t.toTypedArray().length : 0);
+      if (shapes[0] === 4 && shapes[1] === 21 && shapes[2] === 4 && shapes[3] === 5) {
+        formalityProbs = softmax(read(rawOut[0]));
+        classProbs = softmax(read(rawOut[1]));
+        oriProbs = softmax(read(rawOut[2]));
+        patternProbs = softmax(read(rawOut[3]));
+      } else {
+        rawOut.forEach((t, idx) => assign(String(idx), t));
+      }
+    } else {
+      rawOut.forEach((t, idx) => assign(String(idx), t));
+    }
+  } else if (rawOut && typeof rawOut === "object") {
+    for (const [k, t] of Object.entries(rawOut)) assign(k, t);
   }
   return { classProbs, oriProbs, patternProbs, formalityProbs };
 }

@@ -281,7 +281,7 @@ h1, h2, h3, .serif { font-family: "Cormorant Garamond", Georgia, serif; }
 .step-btn.plus { background: var(--yellow); }
 
 .bottom-nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: 0; left: 0; right: 0; margin: 0 auto;
   width: 100%; max-width: 640px; height: calc(70px + env(safe-area-inset-bottom, 0px));
   background: var(--white); border-top: 1px solid var(--hairline);
   display: grid; grid-template-columns: repeat(4, 1fr);
@@ -302,8 +302,8 @@ h1, h2, h3, .serif { font-family: "Cormorant Garamond", Georgia, serif; }
 @media (min-width: 680px) {
   .topbar { max-width: 640px; margin: 0 auto; border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); }
   .bottom-nav {
-    border: 1px solid var(--hairline); border-radius: 20px 20px 0 0;
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--hairline); border-bottom: none; border-radius: 18px 18px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.06);
   }
 }
 

@@ -1,0 +1,9 @@
+[
+  {"id": "vo_01_hook", "text": "Seven fifteen A.M. You've got forty shirts in the closet... and somehow, you're wearing the same three every single week.", "voice": "Kore"},
+  {"id": "vo_02_tension", "text": "Most wardrobe apps? They want a login, a monthly subscription, and all your personal photos uploaded to their cloud.", "voice": "Kore"},
+  {"id": "vo_03_reveal", "text": "So we built Attire. Zero account, zero cloud, completely free.", "voice": "Kore"},
+  {"id": "vo_04_proof_upload", "text": "Just pick up to twenty photos from your gallery. Attire trims messy backgrounds, rotates clothes upright, and tags everything right on your phone.", "voice": "Kore"},
+  {"id": "vo_05_proof_fit", "text": "Pick your occasion, hit shuffle, and get clean flat-lay outfit cards tailored to your wardrobe.", "voice": "Kore"},
+  {"id": "vo_06_payoff", "text": "Tap any piece to swap, log what you wore, and stop staring at your closet every morning.", "voice": "Kore"},
+  {"id": "vo_07_cta", "text": "Attire. Private, offline, and free on Android. Grab the APK below.", "voice": "Kore"}
+]

@@ -148,9 +148,12 @@ export function renderProSheet(state) {
           <span class="status-badge yellow">CRINKLE PRO</span>
           <button class="tag-chip" id="close-modal">✕</button>
         </div>
-        <h2 class="serif" style="font-size:1.5rem">Master Your Entire Wardrobe</h2>
-        <div style="font-size:0.82rem;color:var(--muted)">
-          Weekly Outfit Planner • Unlimited Saved Looks • Closet Gap Calculator • Trip Capsule • Wear Analytics • JSON Backup
+        <h2 class="serif" style="font-size:1.5rem">Upgrade Your Daily Styling</h2>
+        <div style="display:grid;gap:6px;font-size:0.81rem;color:var(--ink);margin:6px 0">
+          <div>✦ <strong>Smart Closet Gap &amp; ROI</strong> — shows missing staples &amp; how many new outfits each unlocks</div>
+          <div>✦ <strong>Day-by-Day Trip Capsule</strong> — climate-aware neutral packing schedule (2–14 days)</div>
+          <div>✦ <strong>Weekly Planner &amp; Wear Insights</strong> — unworn alerts, cost-per-wear &amp; rotation balance</div>
+          <div>✦ <strong>Lookbook PNG Studio &amp; Full Backup</strong> — export editorial flat-lays &amp; offline JSON backup</div>
         </div>
         ${plans.map((pl) => `<div class="plan-row ${picked === pl.k ? "selected" : ""}" data-pick-plan="${pl.k}"><strong>${pl.l}</strong><strong>${pl.p}</strong></div>`).join("")}
         <a class="brutal-btn full" id="btn-pro-checkout" href="../pro.html?plan=${picked}&currency=${currency}&uid=${encodeURIComponent(state.uid)}">
