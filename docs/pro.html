@@ -47,17 +47,17 @@
   </main>
 
   <script>
-    // Replace these Dodo Payment Link URLs from your Dodo Payments Dashboard -> Products -> Payment Links:
+    // Dodo Payments Test Mode Checkout Links (swap to https://checkout.dodopayments.com/buy/<live_pdt_id> when going live):
     const DODO_LINKS = {
       INR: {
-        monthly: "https://checkout.dodopayments.com/buy/REPLACE_INR_MONTHLY",
-        yearly: "https://checkout.dodopayments.com/buy/REPLACE_INR_YEARLY",
-        lifetime: "https://checkout.dodopayments.com/buy/REPLACE_INR_LIFETIME"
+        monthly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNdVILrDg3MAMeiFT",
+        yearly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNf9IBGcR4ElyxK3O",
+        lifetime: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNgzMMSY7MV7ExBV2"
       },
       USD: {
-        monthly: "https://checkout.dodopayments.com/buy/REPLACE_USD_MONTHLY",
-        yearly: "https://checkout.dodopayments.com/buy/REPLACE_USD_YEARLY",
-        lifetime: "https://checkout.dodopayments.com/buy/REPLACE_USD_LIFETIME"
+        monthly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNiCvT8K6mOYPga0r",
+        yearly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNjOBmlP5iH3zSCNc",
+        lifetime: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNkq7OlE6Al3x1x3f"
       }
     };
 
@@ -110,12 +110,15 @@
       window.location.href = `${base}${sep}metadata_uid=${encodeURIComponent(uid)}&metadata_plan=${encodeURIComponent(selectedPlan)}&redirect_url=${returnUrl}`;
     };
 
-    // Handle Dodo redirect back (?payment_id=... or ?dodo_payment_id=...)
+    // Handle Dodo redirect back (?payment_id=... or ?dodo_payment_id=... or ?subscription_id=...)
     const paymentId = params.get("payment_id") || params.get("dodo_payment_id") || "";
-    if (paymentId) {
+    const subscriptionId = params.get("subscription_id") || "";
+    const refId = paymentId || subscriptionId;
+    if (refId) {
       document.getElementById("checkout-view").style.display = "none";
       document.getElementById("verify-view").style.display = "block";
-      fetch(`${ENDPOINT}?action=verifyDodo&payment_id=${encodeURIComponent(paymentId)}&uid=${encodeURIComponent(uid)}&plan=${encodeURIComponent(selectedPlan)}&currency=${currency}`)
+      const idParam = paymentId ? `payment_id=${encodeURIComponent(paymentId)}` : `subscription_id=${encodeURIComponent(subscriptionId)}`;
+      fetch(`${ENDPOINT}?action=verifyDodo&${idParam}&uid=${encodeURIComponent(uid)}&plan=${encodeURIComponent(selectedPlan)}&currency=${currency}`)
         .then(r => r.json())
         .then(data => {
           if (data.isPro && data.code) {
@@ -138,7 +141,7 @@
           }
         })
         .catch(() => {
-          document.getElementById("verify-sub").textContent = "Network error verifying payment. Your payment ID: " + paymentId;
+          document.getElementById("verify-sub").textContent = "Network error verifying payment. Your reference ID: " + refId;
         });
     }
   </script>

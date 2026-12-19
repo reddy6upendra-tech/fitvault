@@ -47,6 +47,12 @@ const state = {
   tripClimate: "Moderate"
 };
 localStorage.setItem("crinkle_uid", state.uid);
+const urlUnlock = new URLSearchParams(window.location.search).get("unlock");
+if (urlUnlock && urlUnlock.trim().length >= 4) {
+  state.proCode = urlUnlock.trim().toUpperCase();
+  localStorage.setItem("crinkle_pro_code", state.proCode);
+  window.history.replaceState({}, "", window.location.pathname);
+}
 
 const $ = (s) => document.querySelector(s);
 
