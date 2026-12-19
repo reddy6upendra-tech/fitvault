@@ -1,5 +1,5 @@
 /**
- * Attire Free Metrics, Telegram Alerts & PIN Admin API (Google Apps Script)
+ * Crinkle Free Metrics, Telegram Alerts & PIN Admin API (Google Apps Script)
  * 100% Free ($0/month) backend for:
  *   - Website APK Download Counter
  *   - Unique App Installs, Daily Active Users (DAU), & Event counts
@@ -8,7 +8,7 @@
  *   - PIN-Protected Admin JSON Endpoint (?action=adminStats&pin=...)
  *
  * SETUP:
- *   1. Go to https://sheets.new -> create/open your "Attire Metrics" sheet
+ *   1. Go to https://sheets.new -> create/open your "Crinkle Metrics" sheet
  *   2. Click Extensions -> Apps Script -> paste this file & Save
  *   3. Project Settings -> Script Properties -> add:
  *        TELEGRAM_BOT_TOKEN = <from @BotFather>

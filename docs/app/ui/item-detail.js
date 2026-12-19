@@ -25,7 +25,7 @@ export function renderItemDetailScreen(state) {
       </div>
       <label class="section-header">Formality</label>
       <div class="chips-row">
-        ${["CASUAL", "COLLEGE_DAILY", "SMART_CASUAL", "FORMAL", "FESTIVE_ETHNIC"].map((f) => `<button class="tag-chip ${it.formality === f ? "selected lime" : ""}" data-det-form="${f}">${f.replace("_", " ")}</button>`).join("")}
+        ${["CASUAL", "EVERYDAY", "SMART_CASUAL", "FORMAL", "SPECIAL_OCCASION"].map((f) => `<button class="tag-chip ${it.formality === f ? "selected lime" : ""}" data-det-form="${f}">${f.replace("_", " ")}</button>`).join("")}
       </div>
       <button class="brutal-btn full" id="det-save">Save Changes</button>
       <button class="brutal-btn coral full" id="det-delete">Delete Garment</button>

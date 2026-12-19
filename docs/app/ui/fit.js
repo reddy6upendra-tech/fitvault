@@ -49,8 +49,10 @@ export function renderFitScreen(state) {
       </div>`;
   };
 
+  const hasDemo = state.items.some((i) => i.isDemo || String(i.id).startsWith("demo_"));
   return `
     ${renderInstallBanner(state)}
+    ${hasDemo ? `<div class="brutal-card yellow" style="font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><strong>Demo Closet:</strong> Swipe rails to try Crinkle! Upload your own clothes to replace these automatically.</span><button class="tag-chip selected lime" data-nav="closet">Add Mine</button></div>` : ""}
     <div class="brutal-card">
       <div class="section-header" style="margin-bottom:8px">Occasion</div>
       <div class="chips-row">

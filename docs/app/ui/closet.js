@@ -34,8 +34,10 @@ export function renderClosetScreen(state) {
       </div>`;
   }).join("");
 
+  const hasDemo = state.items.some((i) => i.isDemo || String(i.id).startsWith("demo_"));
   return `
     ${state.scanningProgress ? `<div class="brutal-card lime" style="font-weight:700;font-size:0.85rem">⚙ ${esc(state.scanningProgress)}</div>` : ""}
+    ${hasDemo ? `<div class="brutal-card yellow" style="font-size:0.8rem"><strong>Starter Demo Wardrobe:</strong> These sample pieces clear automatically the moment you upload your first real garment photo.</div>` : ""}
     ${state.selectMode ? `
       <div class="brutal-card yellow" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <strong>${state.selectedIds.length} selected</strong>

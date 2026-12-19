@@ -19,7 +19,7 @@ const state = {
   route: "fit",
   onboardingStep: 1,
   detailItemId: null,
-  occasion: "College Daily",
+  occasion: "Everyday Casual",
   includeCooldown: false,
   closetFilter: "ALL",
   closetSearch: "",
@@ -71,22 +71,37 @@ async function handleUpload(fileList) {
   state.scanningProgress = `Preparing Crinkle ML (0/${files.length})...`;
   render();
   let added = 0;
+  const imported = [];
   for (let i = 0; i < files.length; i++) {
     state.scanningProgress = `Scanning ${i + 1} of ${files.length} with TFLite...`;
     render();
     try {
       const res = await analyzeGarmentFile(files[i]);
-      await idbPut("items", {
+      const newItem = {
         id: "it_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        ...res, availabilityStatus: "CLEAN", wearCount: 0, lastWornAt: 0, price: 1500, createdAt: Date.now()
-      });
+        ...res, isDemo: false, availabilityStatus: "CLEAN", wearCount: 0, lastWornAt: 0, price: 1500, createdAt: Date.now()
+      };
+      imported.push(newItem);
       added++;
     } catch (e) { console.warn(e); }
+  }
+  let removedDemo = 0;
+  if (added > 0) {
+    // Automatically clear starter demo clothes once the user uploads their first real garment
+    const demoItems = state.items.filter((it) => it.isDemo || String(it.id).startsWith("demo_"));
+    for (const d of demoItems) {
+      await idbDelete("items", d.id);
+      removedDemo++;
+    }
+    for (const ni of imported) {
+      await idbPut("items", ni);
+    }
   }
   state.scanningProgress = null;
   state.items = await idbGetAll("items");
   render();
-  showToast(`Imported ${added} item${added === 1 ? "" : "s"} (${getMlStatus() === "ready" ? "TFLite Neural" : "Lab Color"})`);
+  const suffix = removedDemo > 0 ? " • Demo clothes cleared!" : ` (${getMlStatus() === "ready" ? "TFLite Neural" : "Lab Color"})`;
+  showToast(`Imported ${added} item${added === 1 ? "" : "s"}${suffix}`);
 }
 
 function renderModal() {

@@ -199,12 +199,12 @@ function fuseClassification(probs, stats) {
   if (bestCat === "TOP") {
     const s = ["TShirt", "PoloShirt", "CasualShirt", "Sweater"].reduce((a, b) => prob(b) > prob(a) ? b : a);
     if (s === "PoloShirt") { subCategory = "Polo Shirt"; fabricWeight = "LIGHT_SUMMER"; formality = "SMART_CASUAL"; }
-    else if (s === "CasualShirt") { subCategory = "Casual Shirt"; formality = "COLLEGE_DAILY"; }
+    else if (s === "CasualShirt") { subCategory = "Casual Shirt"; formality = "EVERYDAY"; }
     else if (s === "Sweater") { subCategory = "Sweater"; fabricWeight = "HEAVY_WINTER"; formality = "SMART_CASUAL"; }
     else { subCategory = "T-Shirt"; fabricWeight = "LIGHT_SUMMER"; }
   } else if (bestCat === "BOTTOM") {
     const s = (suppressSkirt ? ["Jeans", "Trousers", "Shorts"] : ["Jeans", "Trousers", "Shorts", "Skirt"]).reduce((a, b) => prob(b) > prob(a) ? b : a);
-    if (s === "Jeans") { subCategory = "Denim Jeans"; formality = "COLLEGE_DAILY"; }
+    if (s === "Jeans") { subCategory = "Denim Jeans"; formality = "EVERYDAY"; }
     else if (s === "Shorts") { subCategory = "Shorts"; fabricWeight = "LIGHT_SUMMER"; }
     else if (s === "Skirt") { subCategory = "Skirt"; fabricWeight = "LIGHT_SUMMER"; formality = "SMART_CASUAL"; }
     else { subCategory = "Trousers"; formality = "SMART_CASUAL"; }
@@ -219,7 +219,7 @@ function fuseClassification(probs, stats) {
     subCategory = ["Watch", "Belt", "Sunglasses", "Cap", "Bag", "Tie"].reduce((a, b) => prob(b) > prob(a) ? b : a);
     formality = subCategory === "Tie" ? "FORMAL" : subCategory === "Watch" ? "SMART_CASUAL" : "CASUAL";
   } else if (bestCat === "ETHNIC") {
-    subCategory = "Kurta / Ethnic"; formality = "FESTIVE_ETHNIC";
+    subCategory = "Traditional / Occasion"; formality = "SPECIAL_OCCASION";
   } else {
     subCategory = "Dress"; fabricWeight = "LIGHT_SUMMER"; formality = "SMART_CASUAL";
   }

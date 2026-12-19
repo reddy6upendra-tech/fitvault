@@ -83,8 +83,8 @@ export function renderProSheet(state) {
   const india = isIndiaCountry();
   const currency = india ? "INR" : "USD";
   const plans = india
-    ? [{ k: "monthly", l: "Monthly", p: "₹49 / mo" }, { k: "yearly", l: "Yearly • Best Value", p: "₹299 / yr" }, { k: "lifetime", l: "Lifetime • Early Bird", p: "₹599 once" }]
-    : [{ k: "monthly", l: "Monthly", p: "$2.99 / mo" }, { k: "yearly", l: "Yearly • Best Value", p: "$14.99 / yr" }, { k: "lifetime", l: "Lifetime • Launch Offer", p: "$29.99 once" }];
+    ? [{ k: "monthly", l: "Monthly", p: "₹39 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 68%)", p: "₹149 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "₹499 once" }]
+    : [{ k: "monthly", l: "Monthly", p: "$1.99 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 67%)", p: "$7.99 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "$19.99 once" }];
   const picked = state.modal?.plan || "yearly";
   return `
     <div class="sheet-backdrop" id="sheet-bg">

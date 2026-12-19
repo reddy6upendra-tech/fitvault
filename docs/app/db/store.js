@@ -3,7 +3,7 @@ const DB_NAME = "crinkle_v2_db";
 const DB_VERSION = 1;
 
 export const CATEGORIES = ["TOP", "BOTTOM", "OUTERWEAR", "FOOTWEAR", "FULL_BODY", "ETHNIC", "ACCESSORY"];
-export const OCCASIONS = ["College Daily", "Casual Outing", "Date / Evening", "Office / Smart", "Gym / Travel", "Festive / Ethnic"];
+export const OCCASIONS = ["Everyday Casual", "Smart Casual", "Work / Office", "Date / Evening", "Travel / Active", "Special Occasion"];
 export const DEFAULT_COOLDOWNS = {
   TOP: 3, BOTTOM: 2, OUTERWEAR: 2, FOOTWEAR: 1, FULL_BODY: 4, ETHNIC: 5, ACCESSORY: 1
 };
@@ -98,13 +98,13 @@ export async function seedIfEmpty() {
   if (seeded) return;
   const now = Date.now();
   const starters = [
-    { id: "demo_1", name: "Cream Casual Shirt", category: "TOP", subCategory: "Casual Shirt", primaryColor: "Cream", primaryColorHex: "#EDE2CA", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 2, lastWornAt: 0, price: 1800, createdAt: now, dataUrl: makeStarterPng("TOP", "#EDE2CA", "#B59D72") },
-    { id: "demo_2", name: "Sage T-Shirt", category: "TOP", subCategory: "T-Shirt", primaryColor: "Sage", primaryColorHex: "#8C9C79", formality: "CASUAL", fabricWeight: "LIGHT_SUMMER", availabilityStatus: "CLEAN", wearCount: 3, lastWornAt: 0, price: 900, createdAt: now, dataUrl: makeStarterPng("TOP", "#8C9C79", "#556B2F") },
-    { id: "demo_3", name: "Espresso Polo Shirt", category: "TOP", subCategory: "Polo Shirt", primaryColor: "Espresso", primaryColorHex: "#3E2723", formality: "SMART_CASUAL", fabricWeight: "LIGHT_SUMMER", availabilityStatus: "CLEAN", wearCount: 1, lastWornAt: 0, price: 2100, createdAt: now, dataUrl: makeStarterPng("TOP", "#3E2723", "#D2B996") },
-    { id: "demo_4", name: "Charcoal Trousers", category: "BOTTOM", subCategory: "Trousers", primaryColor: "Charcoal", primaryColorHex: "#374151", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 4, lastWornAt: 0, price: 2600, createdAt: now, dataUrl: makeStarterPng("BOTTOM", "#374151", "#171717") },
-    { id: "demo_5", name: "Denim Blue Denim Jeans", category: "BOTTOM", subCategory: "Denim Jeans", primaryColor: "Denim Blue", primaryColorHex: "#3B6091", formality: "COLLEGE_DAILY", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 5, lastWornAt: 0, price: 2400, createdAt: now, dataUrl: makeStarterPng("BOTTOM", "#3B6091", "#1D3256") },
-    { id: "demo_6", name: "White Sneakers", category: "FOOTWEAR", subCategory: "Sneakers", primaryColor: "White", primaryColorHex: "#F4F4F5", formality: "CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 6, lastWornAt: 0, price: 3200, createdAt: now, dataUrl: makeStarterPng("FOOTWEAR", "#F4F4F5", "#C2C7D0") },
-    { id: "demo_7", name: "Beige Casual Shoes", category: "FOOTWEAR", subCategory: "Casual Shoes", primaryColor: "Beige", primaryColorHex: "#D2B996", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 2, lastWornAt: 0, price: 3500, createdAt: now, dataUrl: makeStarterPng("FOOTWEAR", "#D2B996", "#6F4934") }
+    { id: "demo_1", isDemo: true, name: "Cream Casual Shirt", category: "TOP", subCategory: "Casual Shirt", primaryColor: "Cream", primaryColorHex: "#EDE2CA", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 2, lastWornAt: 0, price: 1800, createdAt: now, dataUrl: makeStarterPng("TOP", "#EDE2CA", "#B59D72") },
+    { id: "demo_2", isDemo: true, name: "Sage T-Shirt", category: "TOP", subCategory: "T-Shirt", primaryColor: "Sage", primaryColorHex: "#8C9C79", formality: "CASUAL", fabricWeight: "LIGHT_SUMMER", availabilityStatus: "CLEAN", wearCount: 3, lastWornAt: 0, price: 900, createdAt: now, dataUrl: makeStarterPng("TOP", "#8C9C79", "#556B2F") },
+    { id: "demo_3", isDemo: true, name: "Espresso Polo Shirt", category: "TOP", subCategory: "Polo Shirt", primaryColor: "Espresso", primaryColorHex: "#3E2723", formality: "SMART_CASUAL", fabricWeight: "LIGHT_SUMMER", availabilityStatus: "CLEAN", wearCount: 1, lastWornAt: 0, price: 2100, createdAt: now, dataUrl: makeStarterPng("TOP", "#3E2723", "#D2B996") },
+    { id: "demo_4", isDemo: true, name: "Charcoal Trousers", category: "BOTTOM", subCategory: "Trousers", primaryColor: "Charcoal", primaryColorHex: "#374151", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 4, lastWornAt: 0, price: 2600, createdAt: now, dataUrl: makeStarterPng("BOTTOM", "#374151", "#171717") },
+    { id: "demo_5", isDemo: true, name: "Denim Blue Jeans", category: "BOTTOM", subCategory: "Denim Jeans", primaryColor: "Denim Blue", primaryColorHex: "#3B6091", formality: "EVERYDAY", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 5, lastWornAt: 0, price: 2400, createdAt: now, dataUrl: makeStarterPng("BOTTOM", "#3B6091", "#1D3256") },
+    { id: "demo_6", isDemo: true, name: "White Sneakers", category: "FOOTWEAR", subCategory: "Sneakers", primaryColor: "White", primaryColorHex: "#F4F4F5", formality: "CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 6, lastWornAt: 0, price: 3200, createdAt: now, dataUrl: makeStarterPng("FOOTWEAR", "#F4F4F5", "#C2C7D0") },
+    { id: "demo_7", isDemo: true, name: "Beige Loafers", category: "FOOTWEAR", subCategory: "Casual Shoes", primaryColor: "Beige", primaryColorHex: "#D2B996", formality: "SMART_CASUAL", fabricWeight: "ALL_SEASON", availabilityStatus: "CLEAN", wearCount: 2, lastWornAt: 0, price: 3500, createdAt: now, dataUrl: makeStarterPng("FOOTWEAR", "#D2B996", "#6F4934") }
   ];
   for (const item of starters) await idbPut("items", item);
   await idbPut("meta", { key: "profile", value: {
