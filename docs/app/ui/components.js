@@ -19,19 +19,44 @@ export function isPro(state) {
   return Boolean(state.proCode && state.proCode.trim().length >= 4);
 }
 
-export function showToast(msg) {
+export function showToast(msg, actionLabel, onAction) {
   let el = document.getElementById("crinkle-toast");
   if (!el) {
     el = document.createElement("div");
     el.id = "crinkle-toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
     el.style.cssText =
-      "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#181512;color:#FAF7F2;padding:10px 16px;border-radius:999px;font-size:0.82rem;font-weight:600;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,0.22);max-width:90vw;text-align:center;";
+      "position:fixed;bottom:calc(84px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%) translateY(8px);background:#181512;color:#FAF7F2;padding:10px 16px;border-radius:999px;font-size:0.82rem;font-weight:600;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,0.22);max-width:92vw;display:inline-flex;align-items:center;gap:10px;opacity:0;pointer-events:none;transition:opacity 0.2s ease,transform 0.2s ease;";
     document.body.appendChild(el);
   }
-  el.textContent = msg;
-  el.style.opacity = "1";
+  el.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = msg;
+  el.appendChild(span);
+  if (actionLabel && typeof onAction === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = actionLabel;
+    btn.style.cssText = "background:#EDE2CE;color:#181512;border:none;border-radius:999px;padding:3px 10px;font-size:0.74rem;font-weight:700;cursor:pointer;";
+    btn.onclick = () => {
+      onAction();
+      el.style.opacity = "0";
+      el.style.pointerEvents = "none";
+    };
+    el.appendChild(btn);
+  }
+  requestAnimationFrame(() => {
+    el.style.opacity = "1";
+    el.style.transform = "translateX(-50%) translateY(0)";
+    el.style.pointerEvents = actionLabel ? "auto" : "none";
+  });
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = "0"; }, 2600);
+  el._t = setTimeout(() => {
+    el.style.opacity = "0";
+    el.style.transform = "translateX(-50%) translateY(8px)";
+    el.style.pointerEvents = "none";
+  }, actionLabel ? 4200 : 2600);
 }
 
 export async function shareLookCard(pieces, subtitle) {
@@ -83,8 +108,8 @@ export function renderProSheet(state) {
   const india = isIndiaCountry();
   const currency = india ? "INR" : "USD";
   const plans = india
-    ? [{ k: "monthly", l: "Monthly", p: "₹39 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 68%)", p: "₹149 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "₹499 once" }]
-    : [{ k: "monthly", l: "Monthly", p: "$1.99 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 67%)", p: "$7.99 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "$19.99 once" }];
+    ? [{ k: "monthly", l: "Monthly", p: "₹49 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 49%)", p: "₹299 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "₹999 once" }]
+    : [{ k: "monthly", l: "Monthly", p: "$2.99 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 58%)", p: "$14.99 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "$49.99 once" }];
   const picked = state.modal?.plan || "yearly";
   return `
     <div class="sheet-backdrop" id="sheet-bg">

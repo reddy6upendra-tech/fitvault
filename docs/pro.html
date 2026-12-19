@@ -9,32 +9,96 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
   <style>
-    .pro-wrap { max-width: 720px; margin: 40px auto; padding: 0 20px; }
-    .plan-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--card); cursor: pointer; margin-bottom: 10px; }
+    .pro-wrap { max-width: 780px; margin: 36px auto 56px; padding: 0 20px; display: grid; gap: 20px; }
+    .plan-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--paper); cursor: pointer; margin-bottom: 10px; transition: border-color 0.15s ease, background 0.15s ease; }
+    .plan-row:hover { border-color: var(--ink); }
     .plan-row.selected { border: 2px solid var(--ink); background: var(--sage); }
-    .curr-toggle { display: inline-flex; gap: 8px; margin-bottom: 16px; }
+    .plan-sub { font-size: 0.78rem; color: var(--taupe); margin-top: 2px; font-weight: 500; }
+    .trust-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .trust-item { background: var(--oat); border: 1px solid var(--hairline); border-radius: 12px; padding: 10px 12px; font-size: 0.78rem; color: var(--taupe); }
+    .trust-item strong { display: block; color: var(--ink); margin-bottom: 2px; font-size: 0.82rem; }
+    @media (max-width: 600px) { .trust-strip { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <header class="site-header">
+  <header class="nav">
     <div class="nav-inner">
-      <a href="index.html" class="brand"><span>CRINKLE PRO</span></a>
-      <a href="index.html" class="nav-link">Back to Home</a>
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 28" width="26" height="20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15.5 7.5C15.5 4.8 20.5 4.8 20.5 7.5C20.5 9.3 18 10.2 18 12.2L4.2 21.8C2.8 22.8 3.6 25 5.6 25H30.4C32.4 25 33.2 22.8 31.8 21.8L18 12.2" stroke="#DFC496" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M15.5 7.5C15.5 4.8 20.5 4.8 20.5 7.5C20.5 9.3 18 10.2 18 12.2L4.2 21.8C2.8 22.8 3.6 25 5.6 25H30.4C32.4 25 33.2 22.8 31.8 21.8L18 12.2" stroke="#181512" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span>CRINKLE PRO</span>
+      </a>
+      <nav class="nav-links" aria-label="Pro page navigation">
+        <a class="nav-link" href="index.html">Home</a>
+        <a class="nav-link" href="privacy.html">Privacy</a>
+        <a class="btn sm sage nav-cta" href="app/index.html">Open Web App →</a>
+      </nav>
     </div>
   </header>
 
   <main class="pro-wrap">
     <div id="checkout-view" class="card">
       <span class="pill champagne">Offline Pro • Zero Account Needed</span>
-      <h1 style="font-size: 2rem; margin: 10px 0 6px;">Unlock Crinkle Pro</h1>
-      <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Cost-Per-Wear &amp; Unworn Insights, Unlimited Saved Looks &amp; JSON Backup.</p>
+      <h1 class="serif" style="font-size: clamp(1.9rem, 4vw, 2.5rem); margin: 10px 0 6px;">Unlock Crinkle Pro</h1>
+      <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Cost-Per-Wear &amp; Unworn Insights, Closet Gap Calculator, Trip Packing Capsule &amp; Local JSON Backup.</p>
+
+      <div class="curr-toggle" role="group" aria-label="Select currency">
+        <button type="button" class="curr-btn" id="curr-inr">INR (₹)</button>
+        <button type="button" class="curr-btn" id="curr-usd">USD ($)</button>
+      </div>
 
       <div id="plans-list"></div>
 
-      <button id="pay-dodo-btn" class="btn" style="width:100%; margin-top: 10px;">
+      <button id="pay-dodo-btn" class="btn sage" style="width:100%; margin-top: 10px;">
         Pay Securely via Dodo Payments →
       </button>
       <p id="config-note" style="font-size: 0.82rem; color: var(--taupe); margin-top: 10px;"></p>
+
+      <div class="trust-strip">
+        <div class="trust-item"><strong>100% Local Privacy</strong>Your photos stay strictly inside your browser.</div>
+        <div class="trust-item"><strong>Instant Unlock</strong>License code activates directly inside the PWA.</div>
+        <div class="trust-item"><strong>No Account Login</strong>Save your <code>CRK-</code> code to restore anytime.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="pill mist">Free vs. Pro</span>
+      <h2 class="serif" style="font-size: 1.55rem; margin: 10px 0 4px;">What's Included</h2>
+      <table class="compare-table" aria-label="Free vs Pro feature comparison">
+        <thead>
+          <tr><th>Feature</th><th>Free</th><th>Pro</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Mix &amp; Match Outfit Rails + Lock &amp; Shuffle</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Smart Occasion &amp; Formality Ranking</td><td>✓</td><td>✓</td></tr>
+          <tr><td>On-Device TFLite Cutout &amp; Color Balance</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Monthly Calendar &amp; Shareable PNG Lookbook</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Light Editorial &amp; Dark Luxury Themes</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Weekly Mon–Sun Outfit Planner</td><td>—</td><td><strong>✓</strong></td></tr>
+          <tr><td>Cost-Per-Wear &amp; Unworn Insights</td><td>—</td><td><strong>✓</strong></td></tr>
+          <tr><td>Closet Gap Calculator &amp; Staples</td><td>—</td><td><strong>✓</strong></td></tr>
+          <tr><td>2–14 Day Trip Packing Capsule</td><td>—</td><td><strong>✓</strong></td></tr>
+          <tr><td>Local JSON Backup &amp; Export</td><td>—</td><td><strong>✓</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 class="serif" style="font-size: 1.4rem; margin-bottom: 10px;">Quick Billing Questions</h2>
+      <div class="faq-list">
+        <div class="faq-item">
+          <h3>How do I restore Crinkle Pro on another browser or device?</h3>
+          <p>After checkout you receive a personal <code>CRK-...</code> activation code. Open <strong>Studio → Upgrade to Crinkle Pro</strong> inside the Web App and paste your code to unlock immediately.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Does upgrading upload my closet photos?</h3>
+          <p>No. Dodo Payments handles checkout separately; Crinkle never receives or stores your wardrobe images.</p>
+        </div>
+      </div>
     </div>
 
     <div id="verify-view" class="card" style="display:none; text-align:center;">
@@ -42,9 +106,20 @@
       <h2 id="verify-title" style="font-size: 1.8rem; margin: 12px 0 8px;">Verifying Your Dodo Payment...</h2>
       <p id="verify-sub" style="color: var(--taupe); margin-bottom: 14px;">Please wait 2 seconds while we activate your Crinkle Pro license.</p>
       <div id="code-box" class="checksum-box" style="display:none;"></div>
-      <a id="open-app-btn" class="btn sage" style="display:none; margin-top: 12px;">Open Crinkle &amp; Unlock Automatically →</a>
+      <a id="open-app-btn" class="btn sage" style="display:none; margin-top: 12px;">Open Crinkle Web App &amp; Unlock →</a>
     </div>
   </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div><strong>CRINKLE</strong> • Private Offline Digital Wardrobe (PWA)</div>
+      <div class="nav-links">
+        <a class="nav-link nav-keep" href="index.html">Home</a>
+        <a class="nav-link nav-keep" href="app/index.html">Web App</a>
+        <a class="nav-link nav-keep" href="privacy.html">Privacy</a>
+      </div>
+    </div>
+  </footer>
 
   <script>
     // Dodo Payments Test Mode Checkout Links (swap to https://checkout.dodopayments.com/buy/<live_pdt_id> when going live):
@@ -75,27 +150,36 @@
 
     const PRICING = {
       INR: [
-        { key: "monthly", label: "Monthly", price: "₹39 / month" },
-        { key: "yearly", label: "Yearly • Best Value (Save 68% — ₹12/mo)", price: "₹149 / year" },
-        { key: "lifetime", label: "Lifetime • One-Time", price: "₹499 once" }
+        { key: "monthly", label: "Monthly", sub: "Flexible month-to-month access", price: "₹49 / month" },
+        { key: "yearly", label: "Yearly • Best Value", sub: "Save 49% — just ₹25/mo billed annually", price: "₹299 / year" },
+        { key: "lifetime", label: "Lifetime • One-Time", sub: "Pay once, keep Crinkle Pro forever", price: "₹999 once" }
       ],
       USD: [
-        { key: "monthly", label: "Monthly", price: "$1.99 / month" },
-        { key: "yearly", label: "Yearly • Best Value (Save 67% — $0.66/mo)", price: "$7.99 / year" },
-        { key: "lifetime", label: "Lifetime • One-Time", price: "$19.99 once" }
+        { key: "monthly", label: "Monthly", sub: "Flexible month-to-month access", price: "$2.99 / month" },
+        { key: "yearly", label: "Yearly • Best Value", sub: "Save 58% — just $1.25/mo billed annually", price: "$14.99 / year" },
+        { key: "lifetime", label: "Lifetime • One-Time", sub: "Pay once, keep Crinkle Pro forever", price: "$49.99 once" }
       ]
     };
 
     function renderPlans() {
+      const inrBtn = document.getElementById("curr-inr");
+      const usdBtn = document.getElementById("curr-usd");
+      if (inrBtn) inrBtn.classList.toggle("active", currency === "INR");
+      if (usdBtn) usdBtn.classList.toggle("active", currency === "USD");
       const list = document.getElementById("plans-list");
       list.innerHTML = PRICING[currency].map(p => `
-        <div class="plan-row ${selectedPlan === p.key ? "selected" : ""}" onclick="window.__pickPlan('${p.key}')">
-          <strong>${p.label}</strong>
+        <div class="plan-row ${selectedPlan === p.key ? "selected" : ""}" role="button" tabindex="0" onclick="window.__pickPlan('${p.key}')">
+          <div>
+            <strong>${p.label}</strong>
+            <div class="plan-sub">${p.sub}</div>
+          </div>
           <span><strong>${p.price}</strong></span>
         </div>
       `).join("");
     }
     window.__pickPlan = (k) => { selectedPlan = k; renderPlans(); };
+    document.getElementById("curr-inr").onclick = () => { currency = "INR"; renderPlans(); };
+    document.getElementById("curr-usd").onclick = () => { currency = "USD"; renderPlans(); };
     renderPlans();
 
     document.getElementById("pay-dodo-btn").onclick = () => {
@@ -127,14 +211,12 @@
             const box = document.getElementById("code-box");
             box.textContent = data.code;
             box.style.display = "block";
-            const isPwa = uid.startsWith("pwa_");
             const webUnlockUrl = `app/index.html?unlock=${encodeURIComponent(data.code)}`;
-            const deepLink = `crinkle://unlock?code=${encodeURIComponent(data.code)}&plan=${encodeURIComponent(data.plan || selectedPlan)}&exp=${data.expiresAtMs || 0}`;
             const btn = document.getElementById("open-app-btn");
-            btn.href = isPwa ? webUnlockUrl : deepLink;
+            btn.href = webUnlockUrl;
             btn.style.display = "inline-flex";
             localStorage.setItem("crinkle_pro_code", data.code);
-            setTimeout(() => { window.location.href = isPwa ? webUnlockUrl : deepLink; }, 800);
+            setTimeout(() => { window.location.href = webUnlockUrl; }, 900);
           } else {
             document.getElementById("verify-title").textContent = "Verification Pending";
             document.getElementById("verify-sub").textContent = data.error || "Please wait a moment and refresh this page.";
