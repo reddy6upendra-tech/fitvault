@@ -59,7 +59,7 @@ export function renderLogScreen(state) {
           </div>
           <div style="display:flex;gap:6px">
             <button class="tag-chip" data-share-log="${lg.id}">Share PNG</button>
-            <button class="tag-chip" data-del-log="${lg.id}">✕</button>
+            <button class="tag-chip" data-del-log="${lg.id}" aria-label="Delete wear log" title="Delete wear log">✕</button>
           </div>
         </div>
         <div class="spread-body">

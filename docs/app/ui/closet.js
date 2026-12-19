@@ -4,16 +4,14 @@ import { filterClosetItems } from "../engines/filter.js";
 import { calculateColorBalance } from "../ml/color.js";
 import { esc } from "./components.js";
 
-export function renderClosetScreen(state) {
+export function renderClosetRacksHtml(state) {
   const filtered = filterClosetItems(state.items, state.closetSearch, state.closetFilter);
-  const balance = calculateColorBalance(state.items);
-
   const racks = CATEGORIES.map((cat) => {
     const list = filtered.filter((it) => it.category === cat);
     if (!list.length) return "";
     return `
       <div class="rack-section">
-        <div class="rail-head"><span>${cat.replace("_", " ")} RACK</span><span>${list.length} items</span></div>
+        <div class="rail-head"><span>${cat.replace("_", " ")} RACK</span><span>${list.length} item${list.length === 1 ? "" : "s"}</span></div>
         <div class="rack-row">
           ${list.map((it) => {
             const isSel = state.selectedIds.includes(it.id);
@@ -33,11 +31,19 @@ export function renderClosetScreen(state) {
         </div>
       </div>`;
   }).join("");
+  return racks || '<div class="brutal-card" style="text-align:center;color:var(--muted)">No matching items. Tap + Add to scan clothes.</div>';
+}
 
+export function renderClosetScreen(state) {
+  const balance = calculateColorBalance(state.items);
   const hasDemo = state.items.some((i) => i.isDemo || String(i.id).startsWith("demo_"));
   return `
-    ${state.scanningProgress ? `<div class="brutal-card lime" style="font-weight:700;font-size:0.85rem">⚙ ${esc(state.scanningProgress)}</div>` : ""}
-    ${hasDemo ? `<div class="brutal-card yellow" style="font-size:0.8rem"><strong>Starter Demo Wardrobe:</strong> These sample pieces clear automatically the moment you upload your first real garment photo.</div>` : ""}
+    ${state.scanningProgress ? `
+      <div class="brutal-card lime" style="font-weight:700;font-size:0.85rem">
+        <div>${esc(state.scanningProgress)}</div>
+        <div class="scan-bar-track"><div class="scan-bar-fill" style="width:${Math.min(100, Math.max(8, state.scanPct || 15))}%"></div></div>
+      </div>` : ""}
+    ${hasDemo ? `<div class="brutal-card yellow" style="font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><strong>Starter Demo Wardrobe:</strong> Sample pieces clear automatically when you upload your first real photo.</span><button class="tag-chip" id="btn-clear-demo" type="button">Clear Demo</button></div>` : ""}
     ${state.selectMode ? `
       <div class="brutal-card yellow" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <strong>${state.selectedIds.length} selected</strong>
@@ -59,11 +65,11 @@ export function renderClosetScreen(state) {
       </div>
     </div>
 
-    <input class="input" id="closet-search" placeholder="Search shirt, navy, sneakers..." value="${esc(state.closetSearch)}">
+    <input class="input" id="closet-search" type="search" placeholder="Search shirt, navy, sneakers..." value="${esc(state.closetSearch)}" aria-label="Search wardrobe items">
     <div class="chips-row">
-      ${["ALL", "CLEAN", "LAUNDRY"].map((f) => `<button class="tag-chip ${state.closetFilter === f ? "selected" : ""}" data-cfilter="${f}">${f}</button>`).join("")}
+      ${["ALL", "CLEAN", "LAUNDRY"].map((f) => `<button type="button" class="tag-chip ${state.closetFilter === f ? "selected" : ""}" aria-pressed="${state.closetFilter === f}" data-cfilter="${f}">${f}</button>`).join("")}
     </div>
-    ${racks || '<div class="brutal-card" style="text-align:center;color:var(--muted)">No matching items. Tap + ADD to scan clothes.</div>'}
+    <div id="closet-racks-container" style="display:flex;flex-direction:column;gap:14px">${renderClosetRacksHtml(state)}</div>
   `;
 }
 

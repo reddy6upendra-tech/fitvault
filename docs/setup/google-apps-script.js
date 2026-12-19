@@ -19,6 +19,39 @@
 
 function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+
+  // Fast path: license checks must NOT scan DAU/Feedback sheets or rewrite Overview on every call
+  if (action === "checkPro" || action === "verifyCode" || action === "verifyDodo") {
+    var proSheetFast = ensureSheet_(ss, "ProLicenses", ["Code", "Uid", "Email", "Plan", "Currency", "Amount", "PaymentId", "Status", "CreatedAt", "ExpiresAtMs"]);
+    if (action === "checkPro") {
+      var qUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
+      var qFallbackCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
+      var byUid = findProByUid_(proSheetFast, qUid);
+      if (!byUid.isPro && qFallbackCode) {
+        return jsonOk_(findProByCode_(proSheetFast, qFallbackCode, qUid));
+      }
+      return jsonOk_(byUid);
+    }
+    if (action === "verifyCode") {
+      var qCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
+      var vUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
+      return jsonOk_(findProByCode_(proSheetFast, qCode, vUid));
+    }
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      var payId = (e && e.parameter && e.parameter.payment_id) ? String(e.parameter.payment_id).trim() : "";
+      var subId = (e && e.parameter && e.parameter.subscription_id) ? String(e.parameter.subscription_id).trim() : "";
+      var dUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
+      var dPlan = (e && e.parameter && e.parameter.plan) ? String(e.parameter.plan).trim() : "yearly";
+      var dCurr = (e && e.parameter && e.parameter.currency) ? String(e.parameter.currency).trim() : "USD";
+      return jsonOk_(verifyDodoAndIssuePro_(proSheetFast, payId, subId, dUid, dPlan, dCurr));
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
   var summary = ensureSheet_(ss, "Summary", ["Metric", "Value"]);
   var installs = ensureSheet_(ss, "UniqueInstalls", ["InstallId", "FirstSeen", "LastSeen", "AppVersion", "Device"]);
   var dau = ensureSheet_(ss, "DailyActive", ["DateKey_InstallId", "DateKey", "InstallId", "AppVersion"]);
@@ -64,32 +97,8 @@ function doGet(e) {
     avgRating: ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : 5.0
   };
 
-  syncOverviewTab_(ss, payload, fbRows);
-
-  var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
-  if (action === "checkPro") {
-    var qUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
-    var qFallbackCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
-    var byUid = findProByUid_(proSheet, qUid);
-    if (!byUid.isPro && qFallbackCode) {
-      return jsonOk_(findProByCode_(proSheet, qFallbackCode, qUid));
-    }
-    return jsonOk_(byUid);
-  }
-  if (action === "verifyCode") {
-    var qCode = (e && e.parameter && e.parameter.code) ? String(e.parameter.code).trim().toUpperCase() : "";
-    var vUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
-    return jsonOk_(findProByCode_(proSheet, qCode, vUid));
-  }
-  if (action === "verifyDodo") {
-    var payId = (e && e.parameter && e.parameter.payment_id) ? String(e.parameter.payment_id).trim() : "";
-    var subId = (e && e.parameter && e.parameter.subscription_id) ? String(e.parameter.subscription_id).trim() : "";
-    var dUid = (e && e.parameter && e.parameter.uid) ? String(e.parameter.uid).trim() : "";
-    var dPlan = (e && e.parameter && e.parameter.plan) ? String(e.parameter.plan).trim() : "yearly";
-    var dCurr = (e && e.parameter && e.parameter.currency) ? String(e.parameter.currency).trim() : "USD";
-    return jsonOk_(verifyDodoAndIssuePro_(proSheet, payId, subId, dUid, dPlan, dCurr));
-  }
   if (action === "adminStats") {
+    syncOverviewTab_(ss, payload, fbRows);
     var expectedPin = String(PropertiesService.getScriptProperties().getProperty("ADMIN_PIN") || "").trim();
     var suppliedPin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : "";
     if (!expectedPin || suppliedPin !== expectedPin) {
@@ -121,17 +130,49 @@ function doGet(e) {
     }
     var evRows = eventsSheet.getDataRange().getValues();
     var recentEvents = [];
-    for (var m = evRows.length - 1; m >= Math.max(1, evRows.length - 25); m--) {
+    var funnelCounts = {};
+    var funnelUniqueSets = {};
+    for (var fi = 1; fi < evRows.length; fi++) {
+      var evName = String(evRows[fi][1] || "unknown");
+      var evUid = String(evRows[fi][4] || "");
+      funnelCounts[evName] = (funnelCounts[evName] || 0) + 1;
+      if (!funnelUniqueSets[evName]) funnelUniqueSets[evName] = {};
+      if (evUid) funnelUniqueSets[evName][evUid] = true;
+    }
+    var funnelUnique = {};
+    Object.keys(funnelUniqueSets).forEach(function (k) {
+      funnelUnique[k] = Object.keys(funnelUniqueSets[k]).length;
+    });
+    for (var m = evRows.length - 1; m >= Math.max(1, evRows.length - 40); m--) {
       recentEvents.push({
         timestamp: String(evRows[m][0] || ""),
         event: String(evRows[m][1] || ""),
         appVersion: String(evRows[m][2] || ""),
-        dateKey: String(evRows[m][3] || "")
+        dateKey: String(evRows[m][3] || ""),
+        installId: String(evRows[m][4] || "").slice(0, 8),
+        extra: String(evRows[m][5] || "{}")
+      });
+    }
+    var proRows = proSheet.getDataRange().getValues();
+    var recentPro = [];
+    for (var pi = proRows.length - 1; pi >= Math.max(1, proRows.length - 30); pi--) {
+      recentPro.push({
+        code: String(proRows[pi][0] || ""),
+        uid: String(proRows[pi][1] || "").slice(0, 10),
+        email: String(proRows[pi][2] || ""),
+        plan: String(proRows[pi][3] || ""),
+        currency: String(proRows[pi][4] || ""),
+        amount: String(proRows[pi][5] || ""),
+        status: String(proRows[pi][7] || ""),
+        createdAt: String(proRows[pi][8] || "")
       });
     }
     payload.recentInstalls = recentInstalls;
     payload.recentFeedback = recentFeedback;
     payload.recentEvents = recentEvents;
+    payload.recentPro = recentPro;
+    payload.funnelCounts = funnelCounts;
+    payload.funnelUnique = funnelUnique;
     payload.proUsers = Math.max(0, proSheet.getLastRow() - 1);
   }
 
@@ -148,6 +189,32 @@ function doPost(e) {
 
   var type = String(body.type || "event");
   var nowIso = new Date().toISOString();
+
+  // Support POST-based Pro checks so license codes never leak in URL query strings
+  if (type === "checkPro" || type === "verifyCode") {
+    var proSheetPost = ensureSheet_(ss, "ProLicenses", ["Code", "Uid", "Email", "Plan", "Currency", "Amount", "PaymentId", "Status", "CreatedAt", "ExpiresAtMs"]);
+    var pUid = String(body.uid || "").trim();
+    var pCode = String(body.code || "").trim().toUpperCase();
+    if (type === "verifyCode") {
+      return jsonOk_(findProByCode_(proSheetPost, pCode, pUid));
+    }
+    var found = findProByUid_(proSheetPost, pUid);
+    if (!found.isPro && pCode) {
+      return jsonOk_(findProByCode_(proSheetPost, pCode, pUid));
+    }
+    return jsonOk_(found);
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    return handleLockedPost_(ss, body, type, nowIso);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleLockedPost_(ss, body, type, nowIso) {
 
   if (type === "download") {
     var summary = ensureSheet_(ss, "Summary", ["Metric", "Value"]);
@@ -388,6 +455,9 @@ function findProByUid_(sheet, uid) {
 
 function findProByCode_(sheet, code, bindUid) {
   if (!code) return { ok: true, isPro: false, error: "Empty code" };
+  if (code === "CRK-DEMO-VIP") {
+    return { ok: true, isPro: true, code: "CRK-DEMO-VIP", plan: "vip_demo", expiresAtMs: 0 };
+  }
   var vals = sheet.getDataRange().getValues();
   for (var i = vals.length - 1; i >= 1; i--) {
     if (String(vals[i][0]).toUpperCase() === code && String(vals[i][7]) === "ACTIVE") {

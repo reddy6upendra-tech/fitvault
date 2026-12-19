@@ -54,48 +54,62 @@
         </span>
         <span>CRINKLE</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="Primary navigation">
         <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#showcase">Preview</a>
         <a class="nav-link" href="#faq">FAQ</a>
-        <a class="nav-link" href="pro.html">Crinkle Pro</a>
+        <a class="nav-link nav-keep" href="pro.html">Pro</a>
         <a class="nav-link" href="privacy.html">Privacy</a>
-        <a class="btn sm sage" href="app/index.html">Launch Web App →</a>
+        <a class="btn sm sage nav-cta" href="app/index.html">Launch App →</a>
       </nav>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero: Pain + Instant Web App Launch -->
+    <!-- Hero: Pain + Instant Web App Launch + Above-the-Fold Preview -->
     <section class="hero">
       <div class="container hero-single">
-        <div class="badge-row">
-          <span class="pill sage">Try Instantly • No Sign-Up</span>
-          <span class="pill champagne">100% Private &amp; Offline</span>
-          <span class="pill mist">iPhone &amp; Android Web App</span>
-        </div>
+        <div class="hero-layout">
+          <div>
+            <div class="badge-row">
+              <span class="pill sage">Try Instantly • No Sign-Up</span>
+              <span class="pill champagne">100% Private &amp; Offline</span>
+              <span class="pill mist">iPhone &amp; Android PWA</span>
+            </div>
 
-        <h1>
-          Full Closet, Nothing to Wear?<br />
-          <em>Get Dressed in 10 Seconds.</em>
-        </h1>
+            <h1>
+              Full Closet, Nothing to Wear?<br />
+              <em>Get Dressed in 10 Seconds.</em>
+            </h1>
 
-        <p class="lead">
-          Every morning shouldn't cost 15 minutes staring at your wardrobe—repeating the same 3 outfits while 70% of your clothes sit forgotten. <strong>Crinkle</strong> puts your entire closet right in your browser with demo clothes pre-loaded so you can try it in 5 seconds, with zero app store installs, zero accounts, and zero cloud uploads.
-        </p>
+            <p class="lead">
+              Every morning shouldn't cost 15 minutes staring at your wardrobe—repeating the same 3 outfits while 70% of your clothes sit forgotten. <strong>Crinkle</strong> opens straight in your browser with demo clothes pre-loaded so you can try it in 5 seconds: zero installs, zero accounts, zero cloud uploads.
+            </p>
 
-        <div class="cta-group">
-          <a class="btn sage" href="app/index.html">
-            ✦ Launch Crinkle Web App
-          </a>
-          <a class="btn white" href="#features">See How It Works</a>
-        </div>
+            <div class="cta-group">
+              <a class="btn sage" href="app/index.html">
+                Launch Crinkle Web App →
+              </a>
+              <a class="btn white" href="#showcase">See Live Preview</a>
+            </div>
 
-        <div class="apk-meta">
-          <span>Works on iPhone Safari &amp; Android Chrome</span>
-          <span>•</span>
-          <span>Add to Home Screen in 1 Tap</span>
-          <span>•</span>
-          <span>Pre-Loaded Demo Wardrobe</span>
+            <div class="apk-meta">
+              <span>iPhone Safari &amp; Android Chrome</span>
+              <span>•</span>
+              <span>Add to Home Screen in 1 Tap</span>
+              <span>•</span>
+              <span>Works Offline</span>
+            </div>
+          </div>
+
+          <div class="hero-preview">
+            <div>
+              <div class="phone-frame">
+                <img src="screenshots/screen-fit-flatlay.png" alt="Crinkle PWA Mix and Match outfit lookbook preview" />
+              </div>
+              <div class="phone-caption">Live Crinkle PWA Lookbook • Zero Cloud Uploads</div>
+            </div>
+          </div>
         </div>
 
         <!-- Clear Problem vs Solution Strip -->
@@ -210,7 +224,7 @@
           <div class="card faq-item">
             <h3>Can I try Crinkle without uploading my own clothes first?</h3>
             <p>
-              Yes! Crinkle opens with a curated set of demo clothes so you can swipe Mix &amp; Match Rails, log a look, and explore the calendar immediately. The moment you upload your first real garment photo, the demo items are automatically removed.
+              Yes! Crinkle opens straight onto the Mix &amp; Match rails with a curated demo wardrobe so you can swipe, lock favorite pieces, shuffle, and explore the calendar immediately. You can clear demo items anytime or when you upload your own photos.
             </p>
           </div>
           <div class="card faq-item">
@@ -228,17 +242,60 @@
         </div>
       </div>
     </section>
+
+    <!-- Bottom CTA -->
+    <section class="section" style="text-align:center;">
+      <div class="container">
+        <span class="pill sage">Free Forever Core</span>
+        <h2 class="serif" style="font-size:clamp(1.8rem, 3.6vw, 2.6rem);margin:12px 0 10px;">Ready to Organize Your Closet in 5 Seconds?</h2>
+        <p style="color:var(--taupe);max-width:50ch;margin:0 auto 22px;">Open Crinkle in your browser, swipe your starter demo rails, and install it to your home screen for offline mornings.</p>
+        <div class="cta-group" style="justify-content:center;">
+          <a class="btn sage" href="app/index.html">Launch Crinkle Web App →</a>
+          <a class="btn white" href="pro.html">Compare Free vs. Pro</a>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="container footer-inner">
-      <div><strong>CRINKLE</strong> • Private Digital Wardrobe &amp; Outfit Lookbook</div>
+      <div><strong>CRINKLE</strong> • Private Offline Digital Wardrobe &amp; Outfit Lookbook (PWA)</div>
       <div class="nav-links">
-        <a class="nav-link" href="app/index.html">Web App</a>
-        <a class="nav-link" href="pro.html">Crinkle Pro</a>
-        <a class="nav-link" href="privacy.html">Privacy</a>
+        <a class="nav-link nav-keep" href="app/index.html">Web App</a>
+        <a class="nav-link nav-keep" href="pro.html">Crinkle Pro</a>
+        <a class="nav-link nav-keep" href="privacy.html">Privacy</a>
       </div>
     </div>
   </footer>
+  <script>
+    (function () {
+      var ENDPOINT = "https://script.google.com/macros/s/AKfycbzydw6LyW8-oEAqZhmrf1qCNcgXQ2xfxz9bXQ8MY6Buveg9r2uXUBVaKTY-4X3e3yvT/exec";
+      var uid = localStorage.getItem("crinkle_uid") || ("web_" + Math.random().toString(36).slice(2, 10));
+      localStorage.setItem("crinkle_uid", uid);
+      function track(ev, extra) {
+        try {
+          fetch(ENDPOINT, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            keepalive: true,
+            body: JSON.stringify({
+              type: "event",
+              event: ev,
+              installId: uid,
+              appVersion: "web-landing",
+              dateKey: new Date().toISOString().slice(0, 10),
+              deviceModel: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "iOS Safari" : (/Android/i.test(navigator.userAgent) ? "Android Chrome" : "Web"),
+              extraJson: JSON.stringify(extra || {})
+            })
+          }).catch(function () {});
+        } catch (e) {}
+      }
+      track("landing_view", { ref: document.referrer || "" });
+      document.querySelectorAll('a[href="app/index.html"]').forEach(function (el) {
+        el.addEventListener("click", function () { track("cta_launch_pwa", { label: (el.textContent || "").trim() }); });
+      });
+    })();
+  </script>
 </body>
 </html>

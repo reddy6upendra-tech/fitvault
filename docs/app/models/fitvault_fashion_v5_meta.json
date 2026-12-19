@@ -1,0 +1,67 @@
+{
+  "model": "fitvault_fashion_v5_dyn.tflite",
+  "version": 5,
+  "sizeBytes": 8452608,
+  "garmentClasses": [
+    "TShirt",
+    "PoloShirt",
+    "CasualShirt",
+    "Sweater",
+    "Jeans",
+    "Trousers",
+    "Shorts",
+    "Skirt",
+    "Jacket",
+    "Hoodie",
+    "Sneakers",
+    "CasualShoes",
+    "Sandals",
+    "Watch",
+    "Belt",
+    "Sunglasses",
+    "Cap",
+    "Bag",
+    "Tie",
+    "KurtaEthnic",
+    "Dress"
+  ],
+  "patternClasses": [
+    "Solid",
+    "Striped",
+    "Checked",
+    "Printed",
+    "Colorblock"
+  ],
+  "formalityClasses": [
+    "CASUAL",
+    "EVERYDAY",
+    "SMART_CASUAL",
+    "SPECIAL_OCCASION"
+  ],
+  "outputMapping": {
+    "StatefulPartitionedCall_1:0": "formality",
+    "StatefulPartitionedCall_1:1": "garment",
+    "StatefulPartitionedCall_1:2": "orientation",
+    "StatefulPartitionedCall_1:3": "pattern"
+  },
+  "inputs": [
+    {
+      "index": 0,
+      "name": "serving_default_image:0",
+      "shape": [1, 224, 224, 3],
+      "dtype": "float32"
+    }
+  ],
+  "outputs": [
+    { "index": 680, "name": "StatefulPartitionedCall_1:1", "head": "garment", "shape": [1, 21] },
+    { "index": 673, "name": "StatefulPartitionedCall_1:3", "head": "pattern", "shape": [1, 5] },
+    { "index": 676, "name": "StatefulPartitionedCall_1:2", "head": "orientation", "shape": [1, 4] },
+    { "index": 679, "name": "StatefulPartitionedCall_1:0", "head": "formality", "shape": [1, 4] }
+  ],
+  "valAccuracy": {
+    "garment": 0.8986,
+    "orientation": 0.8621,
+    "pattern": 0.7798,
+    "formality": 0.909
+  }
+}

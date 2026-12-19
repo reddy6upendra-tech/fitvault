@@ -2,10 +2,11 @@
 import { CATEGORIES, DEFAULT_COOLDOWNS, idbDelete, idbGet, idbGetAll, idbPut, seedIfEmpty } from "./db/store.js";
 import { analyzeGarmentFile, ensureModel, getMlStatus } from "./ml/vision.js";
 import { railPools } from "./engines/stylist.js";
-import { APPS_SCRIPT_URL, esc, isPro, renderProSheet, shareLookCard, showToast } from "./ui/components.js";
+import { APPS_SCRIPT_URL, esc, isPro, renderProSheet, shareLookCard, showToast, verifyProCode } from "./ui/components.js";
+import { trackEvent, trackFeedback } from "./ui/analytics.js";
 import { renderOnboarding } from "./ui/onboarding.js";
 import { bindRailScrollSync, renderFitScreen } from "./ui/fit.js";
-import { renderAddSheet, renderClosetScreen } from "./ui/closet.js";
+import { renderAddSheet, renderClosetRacksHtml, renderClosetScreen } from "./ui/closet.js";
 import { renderItemDetailScreen } from "./ui/item-detail.js";
 import { renderLogScreen } from "./ui/log.js";
 import { renderStudioScreen } from "./ui/studio.js";
@@ -35,6 +36,7 @@ const state = {
   cooldowns: { ...DEFAULT_COOLDOWNS },
   profile: { onboardingCompleted: true, styleGender: "Men", undertone: "Warm / Olive", aesthetics: ["Old Money", "Minimalist"] },
   railIdx: { TOP: 0, BOTTOM: 0, FOOTWEAR: 0 },
+  railLocked: { TOP: false, BOTTOM: false, FOOTWEAR: false },
   dark: localStorage.getItem("crinkle_dark") === "1",
   uid: localStorage.getItem("crinkle_uid") || ("pwa_" + Math.random().toString(36).slice(2, 10)),
   proCode: localStorage.getItem("crinkle_pro_code") || "",
@@ -42,22 +44,24 @@ const state = {
   rating: 5,
   feedbackMsg: "",
   scanningProgress: null,
+  scanPct: 0,
   modal: null,
   tripDays: 4,
   tripClimate: "Moderate"
 };
 localStorage.setItem("crinkle_uid", state.uid);
 const urlUnlock = new URLSearchParams(window.location.search).get("unlock");
-if (urlUnlock && urlUnlock.trim().length >= 4) {
+if (urlUnlock && urlUnlock.trim().toUpperCase().startsWith("CRK-")) {
   state.proCode = urlUnlock.trim().toUpperCase();
   localStorage.setItem("crinkle_pro_code", state.proCode);
+  localStorage.setItem("crinkle_pro_verified", "1");
   window.history.replaceState({}, "", window.location.pathname);
 }
 
 const $ = (s) => document.querySelector(s);
 
 function currentCombo() {
-  const pools = railPools(state.items, state.cooldowns, state.includeCooldown);
+  const pools = railPools(state.items, state.cooldowns, state.includeCooldown, state.occasion);
   const top = pools.TOP.length ? pools.TOP[state.railIdx.TOP % pools.TOP.length] : null;
   const bot = (top && top.category === "FULL_BODY") ? null : (pools.BOTTOM.length ? pools.BOTTOM[state.railIdx.BOTTOM % pools.BOTTOM.length] : null);
   const foot = pools.FOOTWEAR.length ? pools.FOOTWEAR[state.railIdx.FOOTWEAR % pools.FOOTWEAR.length] : null;
@@ -68,11 +72,14 @@ async function handleUpload(fileList) {
   const files = Array.from(fileList || []).slice(0, 15);
   if (!files.length) return;
   state.modal = null;
+  state.scanPct = 10;
   state.scanningProgress = `Preparing Crinkle ML (0/${files.length})...`;
+  trackEvent("closet_upload_start", state.uid, { count: files.length });
   render();
   let added = 0;
   const imported = [];
   for (let i = 0; i < files.length; i++) {
+    state.scanPct = Math.round(((i + 0.5) / files.length) * 100);
     state.scanningProgress = `Scanning ${i + 1} of ${files.length} with TFLite...`;
     render();
     try {
@@ -93,14 +100,22 @@ async function handleUpload(fileList) {
       await idbDelete("items", d.id);
       removedDemo++;
     }
+    if (removedDemo > 0) {
+      state.railIdx = { TOP: 0, BOTTOM: 0, FOOTWEAR: 0 };
+      state.railLocked = { TOP: false, BOTTOM: false, FOOTWEAR: false };
+    }
     for (const ni of imported) {
       await idbPut("items", ni);
     }
   }
   state.scanningProgress = null;
+  state.scanPct = 0;
   state.items = await idbGetAll("items");
   render();
-  const suffix = removedDemo > 0 ? " • Demo clothes cleared!" : ` (${getMlStatus() === "ready" ? "TFLite Neural" : "Lab Color"})`;
+  if (added > 0) {
+    trackEvent("closet_upload_success", state.uid, { count: added, mlStatus: getMlStatus(), clearedDemo: removedDemo > 0 });
+  }
+  const suffix = removedDemo > 0 ? " • Demo clothes cleared!" : ` (${getMlStatus() === "ready" ? "LiteRT Neural" : "Lab Color"})`;
   showToast(`Imported ${added} item${added === 1 ? "" : "s"}${suffix}`);
 }
 
@@ -123,12 +138,31 @@ function renderModal() {
 
   const bg = $("#sheet-bg"); if (bg) bg.onclick = (e) => { if (e.target === bg) { state.modal = null; renderModal(); } };
   const cm = $("#close-modal"); if (cm) cm.onclick = () => { state.modal = null; renderModal(); };
-  document.querySelectorAll("[data-pick-plan]").forEach((el) => { el.onclick = () => { state.modal.plan = el.dataset.pickPlan; renderModal(); }; });
+  document.querySelectorAll("[data-pick-plan]").forEach((el) => {
+    el.onclick = () => {
+      state.modal.plan = el.dataset.pickPlan;
+      state.modal.error = "";
+      trackEvent("pro_plan_click", state.uid, { plan: state.modal.plan });
+      renderModal();
+    };
+  });
+  const chk = $("#btn-pro-checkout");
+  if (chk) chk.onclick = () => { trackEvent("pro_checkout_start", state.uid, { plan: state.modal?.plan || "yearly" }); };
   const ap = $("#btn-apply-pro");
-  if (ap) ap.onclick = () => {
-    const code = ($("#modal-pro-code").value || "").trim();
-    state.proCode = code; localStorage.setItem("crinkle_pro_code", code);
-    state.modal = null; render(); showToast(isPro(state) ? "Crinkle Pro unlocked!" : "Invalid code");
+  if (ap) ap.onclick = async () => {
+    const raw = ($("#modal-pro-code").value || "").trim();
+    ap.disabled = true; ap.textContent = "Checking...";
+    const res = await verifyProCode(raw, state.uid);
+    if (res.isPro) {
+      state.proCode = res.code;
+      state.modal = null;
+      trackEvent("pro_code_unlock", state.uid, { code: res.code, plan: res.plan });
+      render();
+      showToast("Crinkle Pro unlocked! 🎉");
+    } else {
+      state.modal.error = res.error || "Invalid activation code.";
+      renderModal();
+    }
   };
   const bulk = $("#btn-bulk-upload"); if (bulk) bulk.onclick = () => $("#photo-picker").click();
   const cam = $("#btn-cam-upload"); if (cam) cam.onclick = () => $("#camera-picker").click();
@@ -142,6 +176,8 @@ function renderModal() {
 
 function render() {
   document.body.classList.toggle("dark", state.dark);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute("content", state.dark ? "#111010" : "#FAF7F2");
   const cleanCount = state.items.filter((i) => i.availabilityStatus === "CLEAN").length;
   const topBarMeta = {
     onboarding: ["CRINKLE SETUP", "100% On-Device Wardrobe", `<button class="tag-chip" id="ob-skip">Skip</button>`],
@@ -179,15 +215,23 @@ function render() {
   else if (state.route === "studio_guide") root.innerHTML = renderGuideScreen();
 
   bindEvents();
-  if (state.route === "fit") bindRailScrollSync(state);
+  if (state.route === "fit") bindRailScrollSync(state, (itemId) => { state.detailItemId = itemId; state.route = "closet_detail"; render(); });
   renderModal();
 }
 
 function bindEvents() {
-  document.querySelectorAll("[data-nav]").forEach((el) => { el.onclick = () => { state.route = el.dataset.nav; render(); }; });
-  const obSkip = $("#ob-skip"); if (obSkip) obSkip.onclick = async () => { state.profile.onboardingCompleted = true; await idbPut("meta", { key: "profile", value: state.profile }); state.route = "fit"; render(); };
+  document.querySelectorAll("[data-nav]").forEach((el) => {
+    el.onclick = () => {
+      state.route = el.dataset.nav;
+      if (isPro(state) && ["studio_packing", "shop"].includes(state.route)) {
+        trackEvent("pro_feature_use", state.uid, { feature: state.route });
+      }
+      render();
+    };
+  });
+  const obSkip = $("#ob-skip"); if (obSkip) obSkip.onclick = async () => { state.profile.onboardingCompleted = true; await idbPut("meta", { key: "profile", value: state.profile }); trackEvent("onboarding_complete", state.uid, { skipped: true }); state.route = "fit"; render(); };
   const obNext = $("#ob-next"); if (obNext) obNext.onclick = () => { state.onboardingStep++; render(); };
-  const obFin = $("#ob-finish"); if (obFin) obFin.onclick = async () => { state.profile.onboardingCompleted = true; await idbPut("meta", { key: "profile", value: state.profile }); state.route = "fit"; render(); };
+  const obFin = $("#ob-finish"); if (obFin) obFin.onclick = async () => { state.profile.onboardingCompleted = true; await idbPut("meta", { key: "profile", value: state.profile }); trackEvent("onboarding_complete", state.uid, { skipped: false, gender: state.profile.styleGender }); state.route = "fit"; render(); };
   document.querySelectorAll("[data-ob-gender]").forEach((b) => { b.onclick = () => { state.profile.styleGender = b.dataset.obGender; render(); }; });
   document.querySelectorAll("[data-ob-tone]").forEach((b) => { b.onclick = () => { state.profile.undertone = b.dataset.obTone; render(); }; });
   document.querySelectorAll("[data-ob-aes]").forEach((b) => {
@@ -200,13 +244,35 @@ function bindEvents() {
 
   const inst = $("#btn-install-pwa");
   if (inst && state.deferredPrompt) inst.onclick = async () => { state.deferredPrompt.prompt(); await state.deferredPrompt.userChoice; state.deferredPrompt = null; render(); };
-  document.querySelectorAll("[data-occ]").forEach((b) => { b.onclick = () => { state.occasion = b.dataset.occ; render(); }; });
+  document.querySelectorAll("[data-occ]").forEach((b) => {
+    b.onclick = () => {
+      state.occasion = b.dataset.occ;
+      ["TOP", "BOTTOM", "FOOTWEAR"].forEach((k) => { if (!state.railLocked[k]) state.railIdx[k] = 0; });
+      render();
+      showToast(`Sorted for ${state.occasion}`);
+    };
+  });
+  document.querySelectorAll("[data-lock-rail]").forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.lockRail;
+      state.railLocked[k] = !state.railLocked[k];
+      render();
+    };
+  });
   const cdt = $("#btn-cooldown-toggle"); if (cdt) cdt.onclick = () => { state.includeCooldown = !state.includeCooldown; render(); };
   const shuf = $("#btn-shuffle");
   if (shuf) shuf.onclick = () => {
-    const pools = railPools(state.items, state.cooldowns, state.includeCooldown);
-    ["TOP", "BOTTOM", "FOOTWEAR"].forEach((k) => { if (pools[k].length > 1) state.railIdx[k] = Math.floor(Math.random() * pools[k].length); });
+    const pools = railPools(state.items, state.cooldowns, state.includeCooldown, state.occasion);
+    ["TOP", "BOTTOM", "FOOTWEAR"].forEach((k) => {
+      if (!state.railLocked[k] && pools[k].length > 1) {
+        const cur = state.railIdx[k] % pools[k].length;
+        let next = cur;
+        while (next === cur) next = Math.floor(Math.random() * pools[k].length);
+        state.railIdx[k] = next;
+      }
+    });
     render();
+    trackEvent("fit_shuffle", state.uid, { occasion: state.occasion });
   };
   const wt = $("#btn-wear-today");
   if (wt) wt.onclick = async () => {
@@ -218,28 +284,63 @@ function bindEvents() {
     await idbPut("wear_logs", { id: "log_" + now, dayKey, date: d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), occasion: state.occasion, items: pieces.map((p) => ({ id: p.id, name: p.name, category: p.category, primaryColorHex: p.primaryColorHex, dataUrl: p.dataUrl })) });
     state.items = await idbGetAll("items");
     state.logs = (await idbGetAll("wear_logs")).sort((a, b) => (a.id < b.id ? 1 : -1));
+    trackEvent("fit_wear_today", state.uid, { occasion: state.occasion, pieces: pieces.length });
     state.route = "log"; state.logSub = "DAILY"; render(); showToast("Logged today's look!");
   };
-  const sc = $("#btn-share-current"); if (sc) sc.onclick = () => shareLookCard(currentCombo(), state.occasion);
-  const tryon = $("#btn-tryon"); if (tryon) tryon.onclick = () => { state.modal = { type: "tryon" }; renderModal(); };
+  const sc = $("#btn-share-current"); if (sc) sc.onclick = () => { trackEvent("fit_share_look", state.uid, { occasion: state.occasion }); shareLookCard(currentCombo(), state.occasion); };
+  const tryon = $("#btn-tryon"); if (tryon) tryon.onclick = () => { trackEvent("fit_tryon_open", state.uid); state.modal = { type: "tryon" }; renderModal(); };
 
+  const bindClosetCardClicks = () => {
+    document.querySelectorAll("[data-closet-card]").forEach((el) => {
+      el.onclick = () => {
+        const id = el.dataset.closetCard;
+        if (state.selectMode) {
+          state.selectedIds = state.selectedIds.includes(id) ? state.selectedIds.filter((x) => x !== id) : [...state.selectedIds, id];
+          render();
+        } else { state.detailItemId = id; state.route = "closet_detail"; render(); }
+      };
+    });
+  };
   const addBtn = $("#btn-open-add"); if (addBtn) addBtn.onclick = () => { state.modal = { type: "add" }; renderModal(); };
   const selBtn = $("#btn-select-mode"); if (selBtn) selBtn.onclick = () => { state.selectMode = !state.selectMode; state.selectedIds = []; render(); };
+  const clearDemo = $("#btn-clear-demo");
+  if (clearDemo) clearDemo.onclick = async () => {
+    const demos = state.items.filter((it) => it.isDemo || String(it.id).startsWith("demo_"));
+    if (!demos.length) return;
+    for (const d of demos) await idbDelete("items", d.id);
+    state.items = await idbGetAll("items");
+    render();
+    showToast(`Cleared ${demos.length} demo items`, "Undo", async () => {
+      for (const d of demos) await idbPut("items", d);
+      state.items = await idbGetAll("items");
+      render();
+    });
+  };
   const search = $("#closet-search");
-  if (search) search.oninput = (e) => { state.closetSearch = e.target.value; render(); const s2 = $("#closet-search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } };
+  if (search) search.oninput = (e) => {
+    state.closetSearch = e.target.value;
+    const racksEl = $("#closet-racks-container");
+    if (racksEl) {
+      racksEl.innerHTML = renderClosetRacksHtml(state);
+      bindClosetCardClicks();
+    }
+  };
   document.querySelectorAll("[data-cfilter]").forEach((b) => { b.onclick = () => { state.closetFilter = b.dataset.cfilter; render(); }; });
-  document.querySelectorAll("[data-closet-card]").forEach((el) => {
-    el.onclick = () => {
-      const id = el.dataset.closetCard;
-      if (state.selectMode) {
-        state.selectedIds = state.selectedIds.includes(id) ? state.selectedIds.filter((x) => x !== id) : [...state.selectedIds, id];
-        render();
-      } else { state.detailItemId = id; state.route = "closet_detail"; render(); }
-    };
-  });
+  bindClosetCardClicks();
   const bc = $("#batch-clean"); if (bc) bc.onclick = async () => { for (const id of state.selectedIds) { const it = state.items.find((x) => x.id === id); if (it) { it.availabilityStatus = "CLEAN"; await idbPut("items", it); } } state.selectMode = false; state.selectedIds = []; state.items = await idbGetAll("items"); render(); };
   const bl = $("#batch-laundry"); if (bl) bl.onclick = async () => { for (const id of state.selectedIds) { const it = state.items.find((x) => x.id === id); if (it) { it.availabilityStatus = "LAUNDRY"; await idbPut("items", it); } } state.selectMode = false; state.selectedIds = []; state.items = await idbGetAll("items"); render(); };
-  const bd = $("#batch-delete"); if (bd) bd.onclick = async () => { for (const id of state.selectedIds) await idbDelete("items", id); state.selectMode = false; state.selectedIds = []; state.items = await idbGetAll("items"); render(); };
+  const bd = $("#batch-delete");
+  if (bd) bd.onclick = async () => {
+    if (!state.selectedIds.length) return;
+    if (state.selectedIds.length > 1 && !confirm(`Delete ${state.selectedIds.length} selected items?`)) return;
+    const removed = state.items.filter((x) => state.selectedIds.includes(x.id));
+    for (const id of state.selectedIds) await idbDelete("items", id);
+    state.selectMode = false; state.selectedIds = []; state.items = await idbGetAll("items"); render();
+    showToast(`Deleted ${removed.length} item${removed.length === 1 ? "" : "s"}`, "Undo", async () => {
+      for (const it of removed) await idbPut("items", it);
+      state.items = await idbGetAll("items"); render();
+    });
+  };
 
   // Detail screen
   const drot = $("#det-rotate");
@@ -255,16 +356,47 @@ function bindEvents() {
   document.querySelectorAll("[data-det-cat]").forEach((b) => { b.onclick = async () => { const it = state.items.find((x) => x.id === state.detailItemId); if (it) { it.category = b.dataset.detCat; await idbPut("items", it); render(); } }; });
   document.querySelectorAll("[data-det-form]").forEach((b) => { b.onclick = async () => { const it = state.items.find((x) => x.id === state.detailItemId); if (it) { it.formality = b.dataset.detForm; await idbPut("items", it); render(); } }; });
   const dsv = $("#det-save"); if (dsv) dsv.onclick = async () => { const it = state.items.find((x) => x.id === state.detailItemId); if (it) { it.name = ($("#det-name").value || it.name).trim(); it.price = Number($("#det-price").value) || 0; await idbPut("items", it); showToast("Saved!"); state.route = "closet"; render(); } };
-  const ddel = $("#det-delete"); if (ddel) ddel.onclick = async () => { await idbDelete("items", state.detailItemId); state.items = await idbGetAll("items"); state.route = "closet"; render(); };
+  const ddel = $("#det-delete");
+  if (ddel) ddel.onclick = async () => {
+    const it = state.items.find((x) => x.id === state.detailItemId);
+    if (!it) return;
+    await idbDelete("items", it.id);
+    state.items = await idbGetAll("items");
+    state.route = "closet"; render();
+    showToast(`Deleted "${it.name}"`, "Undo", async () => {
+      await idbPut("items", it);
+      state.items = await idbGetAll("items"); render();
+    });
+  };
 
   // Log & Calendar
-  document.querySelectorAll("[data-logsub]").forEach((b) => { b.onclick = () => { state.logSub = b.dataset.logsub; render(); }; });
+  document.querySelectorAll("[data-logsub]").forEach((b) => {
+    b.onclick = () => {
+      state.logSub = b.dataset.logsub;
+      if (isPro(state) && ["WEEKLY", "INSIGHTS"].includes(state.logSub)) {
+        trackEvent("pro_feature_use", state.uid, { feature: state.logSub.toLowerCase() });
+      }
+      render();
+    };
+  });
   const cp = $("#cal-prev"); if (cp) cp.onclick = () => { if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--; render(); };
   const cn = $("#cal-next"); if (cn) cn.onclick = () => { if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++; render(); };
-  document.querySelectorAll("[data-cal-day]").forEach((b) => { b.onclick = () => { state.selectedCalDay = state.selectedCalDay === b.dataset.calDay ? null : b.dataset.calDay; render(); }; });
+  document.querySelectorAll("[data-cal-day]").forEach((b) => { b.onclick = () => { state.selectedCalDay = state.selectedCalDay === b.dataset.calDay ? null : b.dataset.calDay; trackEvent("log_calendar_filter", state.uid); render(); }; });
   const ccd = $("#cal-clear-day"); if (ccd) ccd.onclick = () => { state.selectedCalDay = null; render(); };
   document.querySelectorAll("[data-share-log]").forEach((b) => { b.onclick = () => { const lg = state.logs.find((x) => x.id === b.dataset.shareLog); if (lg) shareLookCard(lg.items, `${lg.date} • ${lg.occasion}`); }; });
-  document.querySelectorAll("[data-del-log]").forEach((b) => { b.onclick = async () => { await idbDelete("wear_logs", b.dataset.delLog); state.logs = (await idbGetAll("wear_logs")).sort((a, b) => (a.id < b.id ? 1 : -1)); render(); }; });
+  document.querySelectorAll("[data-del-log]").forEach((b) => {
+    b.onclick = async () => {
+      const lg = state.logs.find((x) => x.id === b.dataset.delLog);
+      await idbDelete("wear_logs", b.dataset.delLog);
+      state.logs = (await idbGetAll("wear_logs")).sort((a, b) => (a.id < b.id ? 1 : -1));
+      render();
+      if (lg) showToast("Removed wear log", "Undo", async () => {
+        await idbPut("wear_logs", lg);
+        state.logs = (await idbGetAll("wear_logs")).sort((a, b) => (a.id < b.id ? 1 : -1));
+        render();
+      });
+    };
+  });
   document.querySelectorAll("[data-plan-day]").forEach((b) => {
     b.onclick = async () => {
       const d = b.dataset.planDay, combo = currentCombo();
@@ -275,7 +407,7 @@ function bindEvents() {
   });
 
   // Studio, Pro, Settings, Packing, Feedback
-  const openPro = $("#btn-open-pro"); if (openPro) openPro.onclick = () => { state.modal = { type: "pro" }; renderModal(); };
+  const openPro = $("#btn-open-pro"); if (openPro) openPro.onclick = () => { trackEvent("pro_sheet_open", state.uid, { route: state.route }); state.modal = { type: "pro" }; renderModal(); };
   document.querySelectorAll("[data-dna-gender]").forEach((b) => { b.onclick = async () => { state.profile.styleGender = b.dataset.dnaGender; await idbPut("meta", { key: "profile", value: state.profile }); render(); }; });
   document.querySelectorAll("[data-dna-tone]").forEach((b) => { b.onclick = async () => { state.profile.undertone = b.dataset.dnaTone; await idbPut("meta", { key: "profile", value: state.profile }); render(); }; });
   document.querySelectorAll("[data-dna-aes]").forEach((b) => { b.onclick = async () => { const a = b.dataset.dnaAes; state.profile.aesthetics = state.profile.aesthetics.includes(a) ? state.profile.aesthetics.filter((x) => x !== a) : [...state.profile.aesthetics, a]; await idbPut("meta", { key: "profile", value: state.profile }); render(); }; });
@@ -285,13 +417,13 @@ function bindEvents() {
   document.querySelectorAll("[data-cd-dec]").forEach((b) => { b.onclick = async () => { const c = b.dataset.cdDec; state.cooldowns[c] = Math.max(0, (state.cooldowns[c] ?? 2) - 1); await idbPut("meta", { key: "cooldown_rules", value: state.cooldowns }); render(); }; });
   document.querySelectorAll("[data-cd-inc]").forEach((b) => { b.onclick = async () => { const c = b.dataset.cdInc; state.cooldowns[c] = Math.min(30, (state.cooldowns[c] ?? 2) + 1); await idbPut("meta", { key: "cooldown_rules", value: state.cooldowns }); render(); }; });
   const dbtn = $("#btn-toggle-dark"); if (dbtn) dbtn.onclick = () => { state.dark = !state.dark; localStorage.setItem("crinkle_dark", state.dark ? "1" : "0"); render(); };
-  const exp = $("#btn-export-json"); if (exp) exp.onclick = () => { if (!isPro(state)) { state.modal = { type: "pro" }; renderModal(); return; } const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ items: state.items, logs: state.logs, planner: state.planner, cooldowns: state.cooldowns }, null, 2)], { type: "application/json" })); a.download = `crinkle-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); showToast("JSON Backup exported"); };
+  const exp = $("#btn-export-json"); if (exp) exp.onclick = () => { if (!isPro(state)) { trackEvent("pro_sheet_open", state.uid, { route: "json_export" }); state.modal = { type: "pro" }; renderModal(); return; } trackEvent("pro_feature_use", state.uid, { feature: "json_export" }); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ items: state.items, logs: state.logs, planner: state.planner, cooldowns: state.cooldowns }, null, 2)], { type: "application/json" })); a.download = `crinkle-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); showToast("JSON Backup exported"); };
   const imp = $("#btn-import-json"); if (imp) imp.onclick = () => $("#json-restore-picker").click();
   document.querySelectorAll("[data-star]").forEach((b) => { b.onclick = () => { state.rating = Number(b.dataset.star); render(); }; });
   const fb = $("#fb-msg"); if (fb) fb.oninput = (e) => { state.feedbackMsg = e.target.value; };
   const sfb = $("#btn-send-fb"); if (sfb) sfb.onclick = async () => {
     try {
-      await fetch(APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ event: "feedback", app: "Crinkle PWA", version: "2.0.0-pwa", rating: state.rating, message: state.feedbackMsg, uid: state.uid }) });
+      await trackFeedback({ uid: state.uid, rating: state.rating, message: state.feedbackMsg });
       state.feedbackMsg = ""; render(); showToast("Feedback submitted — thank you!");
     } catch (_) { showToast("Offline — try again when online"); }
   };
@@ -309,6 +441,16 @@ async function init() {
       const parsed = JSON.parse(await f.text());
       for (const it of parsed.items || []) await idbPut("items", it);
       for (const lg of parsed.logs || []) await idbPut("wear_logs", lg);
+      if (parsed.planner && typeof parsed.planner === "object") {
+        for (const [day, val] of Object.entries(parsed.planner)) {
+          await idbPut("weekly_plan", { day, summary: val.summary || String(val) });
+        }
+        (await idbGetAll("weekly_plan")).forEach((p) => { state.planner[p.day] = p; });
+      }
+      if (parsed.cooldowns && typeof parsed.cooldowns === "object") {
+        state.cooldowns = { ...DEFAULT_COOLDOWNS, ...parsed.cooldowns };
+        await idbPut("meta", { key: "cooldown_rules", value: state.cooldowns });
+      }
       state.items = await idbGetAll("items");
       state.logs = (await idbGetAll("wear_logs")).sort((a, b) => (a.id < b.id ? 1 : -1));
       render(); showToast("Backup restored!");
@@ -323,6 +465,11 @@ async function init() {
   const cd = await idbGet("meta", "cooldown_rules"); if (cd?.value) state.cooldowns = cd.value;
   const prof = await idbGet("meta", "profile"); if (prof?.value) state.profile = prof.value;
   if (!state.profile.onboardingCompleted) state.route = "onboarding";
+
+  const isFirstOpen = !localStorage.getItem("crinkle_seen_pwa");
+  localStorage.setItem("crinkle_seen_pwa", "1");
+  trackEvent(isFirstOpen ? "app_install" : "daily_active", state.uid, { source: "pwa" });
+  trackEvent("pwa_open", state.uid, { firstOpen: isFirstOpen, isPro: isPro(state) });
 
   ensureModel();
   render();

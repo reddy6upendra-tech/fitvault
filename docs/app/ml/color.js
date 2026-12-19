@@ -1,4 +1,4 @@
-/* Exact OnDeviceColorUtils.kt — 34-color CIE Lab Palette + Undertone Harmony */
+/* 34-color CIE Lab Palette + Delta-E + Undertone Harmony + Secondary Color Helpers */
 export const FASHION_PALETTE = [
   { name: "Black", hex: "#171717", r: 23, g: 23, b: 23, isNeutral: true },
   { name: "Charcoal", hex: "#374151", r: 55, g: 65, b: 81, isNeutral: true },
@@ -36,6 +36,26 @@ export const FASHION_PALETTE = [
   { name: "Purple", hex: "#6B3FA0", r: 107, g: 63, b: 160, isNeutral: false }
 ];
 
+export const WARM_UNDERTONE_COLORS = new Set([
+  "Cream", "Off-White", "Beige", "Khaki", "Tan", "Brown", "Espresso",
+  "Olive", "Sage", "Forest Green", "Terracotta", "Rust", "Mustard",
+  "Coral", "Orange", "Maroon", "Navy"
+]);
+
+export const COOL_UNDERTONE_COLORS = new Set([
+  "White", "Black", "Charcoal", "Grey", "Light Grey", "Navy", "Denim Blue",
+  "Cobalt Blue", "Sky Blue", "Teal", "Mint", "Burgundy", "Red",
+  "Pink", "Lavender", "Purple", "Forest Green"
+]);
+
+export const OLIVE_UNDERTONE_COLORS = new Set([
+  "Cream", "Off-White", "Beige", "Espresso", "Black", "Charcoal", "Navy",
+  "Denim Blue", "Olive", "Forest Green", "Teal", "Burgundy", "Maroon",
+  "Terracotta", "Rust", "Mustard"
+]);
+
+const PALETTE_BY_NAME = new Map();
+
 export function rgbToLab(r, g, b) {
   let sr = r / 255, sg = g / 255, sb = b / 255;
   sr = sr > 0.04045 ? Math.pow((sr + 0.055) / 1.055, 2.4) : sr / 12.92;
@@ -49,34 +69,101 @@ export function rgbToLab(r, g, b) {
   return { l: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
 }
 
-FASHION_PALETTE.forEach((c) => { c.lab = rgbToLab(c.r, c.g, c.b); });
+export function labDistance(c1, c2) {
+  const dl = c1.l - c2.l;
+  const da = c1.a - c2.a;
+  const db = c1.b - c2.b;
+  return Math.sqrt(dl * dl + da * da + db * db);
+}
+
+FASHION_PALETTE.forEach((c) => {
+  c.lab = rgbToLab(c.r, c.g, c.b);
+  PALETTE_BY_NAME.set(c.name.toLowerCase(), c);
+});
+
+export function getPaletteColor(name) {
+  if (!name) return null;
+  return PALETTE_BY_NAME.get(String(name).trim().toLowerCase()) || null;
+}
+
+export function isNeutralColor(name) {
+  const c = getPaletteColor(name);
+  return c ? c.isNeutral : true;
+}
 
 export function matchClosestColor(r, g, b) {
   const lab = rgbToLab(r, g, b);
   let best = FASHION_PALETTE[0], bestDist = Infinity;
   for (const c of FASHION_PALETTE) {
     const dl = lab.l - c.lab.l, da = lab.a - c.lab.a, db = lab.b - c.lab.b;
-    const dist = dl * dl + da * da + db * db;
+    // Slight chroma weighting avoids warm indoor off-whites snapping to neutral grey
+    const dist = dl * dl + (da * da + db * db) * 1.15;
     if (dist < bestDist) { bestDist = dist; best = c; }
   }
   return best;
 }
 
+/**
+ * Scores how well two garment color names pair together (0..10).
+ * Neutral-to-anything always pairs cleanly; high-contrast complementary pairs score strong;
+ * clashing loud brights score lower.
+ */
+export function colorPairScore(colorA, colorB) {
+  const a = getPaletteColor(colorA);
+  const b = getPaletteColor(colorB);
+  if (!a || !b) return 6;
+  if (a.name === b.name) {
+    // Tonal neutral fits (all-black, cream-on-cream) work well; double loud colors less so
+    return a.isNeutral ? 8.5 : 5;
+  }
+  if (a.isNeutral && b.isNeutral) {
+    const dL = Math.abs(a.lab.l - b.lab.l);
+    return dL >= 28 ? 9.5 : 7.5;
+  }
+  if (a.isNeutral || b.isNeutral) {
+    return 9.0;
+  }
+  const dist = labDistance(a.lab, b.lab);
+  // Complementary / well-separated or softly analogous pairs
+  if (dist >= 48) return 7.5;
+  if (dist <= 22) return 7.0;
+  return 4.0;
+}
+
+export function undertoneBonus(colorName, undertone) {
+  if (!colorName || !undertone) return 0;
+  const u = String(undertone).trim().toLowerCase();
+  if (u === "warm" && WARM_UNDERTONE_COLORS.has(colorName)) return 2.5;
+  if (u === "cool" && COOL_UNDERTONE_COLORS.has(colorName)) return 2.5;
+  if (u === "olive" && OLIVE_UNDERTONE_COLORS.has(colorName)) return 2.5;
+  if (u === "neutral") return 1.0;
+  return 0;
+}
+
 export function calculateColorBalance(items) {
   const counts = {};
+  const names = new Set();
   items.forEach((it) => {
     const key = it.primaryColorHex || "#CFC7B8";
     counts[key] = (counts[key] || 0) + 1;
+    if (it.primaryColor) names.add(it.primaryColor);
   });
   const swatches = Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
     .map(([hex]) => hex);
-  const neutralCount = items.filter((it) => {
-    const f = FASHION_PALETTE.find((c) => c.name === it.primaryColor);
-    return f ? f.isNeutral : true;
-  }).length;
-  const ratio = items.length ? Math.round((neutralCount / items.length) * 100) : 0;
-  const matchScore = items.length ? Math.min(98, Math.max(68, 72 + Math.round(ratio * 0.25))) : 0;
-  return { swatches, uniqueCount: Object.keys(counts).length, matchScore };
+  const neutralCount = items.filter((it) => isNeutralColor(it.primaryColor)).length;
+  const ratio = items.length ? neutralCount / items.length : 0;
+  // Sweet spot for capsule wardrobes is ~55-75% neutrals + 25-45% accents
+  const neutralScore = items.length ? Math.max(0, 100 - Math.abs(ratio - 0.65) * 120) : 0;
+  const varietyScore = items.length ? Math.min(100, (names.size / Math.min(items.length, 8)) * 100) : 0;
+  const matchScore = items.length
+    ? Math.min(98, Math.max(60, Math.round(neutralScore * 0.65 + varietyScore * 0.35)))
+    : 0;
+  return {
+    swatches,
+    uniqueCount: Object.keys(counts).length,
+    neutralPercent: Math.round(ratio * 100),
+    matchScore
+  };
 }

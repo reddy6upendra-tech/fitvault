@@ -67,28 +67,120 @@ function makeStarterPng(kind, fillHex, accentHex) {
   const c = document.createElement("canvas");
   c.width = 320; c.height = 360;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, 320, 360);
-  ctx.fillStyle = fillHex; ctx.strokeStyle = "#181512"; ctx.lineWidth = 4;
+  ctx.clearRect(0, 0, 320, 360);
+
+  // Subtle editorial flat-lay drop shadow
+  ctx.save();
+  ctx.shadowColor = "rgba(24, 21, 18, 0.14)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 10;
+
+  ctx.fillStyle = fillHex;
+  ctx.strokeStyle = "rgba(24, 21, 18, 0.22)";
+  ctx.lineWidth = 2;
+  ctx.lineJoin = "round";
+
   if (kind === "TOP") {
     ctx.beginPath();
-    ctx.moveTo(95, 70); ctx.lineTo(130, 58); ctx.quadraticCurveTo(160, 82, 190, 58);
-    ctx.lineTo(225, 70); ctx.lineTo(275, 130); ctx.lineTo(240, 165);
-    ctx.lineTo(220, 145); ctx.lineTo(220, 300); ctx.lineTo(100, 300);
-    ctx.lineTo(100, 145); ctx.lineTo(80, 165); ctx.lineTo(45, 130);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = accentHex; ctx.fillRect(148, 86, 24, 10);
+    ctx.moveTo(118, 56);
+    ctx.quadraticCurveTo(160, 76, 202, 56);
+    ctx.lineTo(234, 68);
+    ctx.lineTo(278, 134);
+    ctx.lineTo(240, 166);
+    ctx.lineTo(216, 138);
+    ctx.lineTo(218, 304);
+    ctx.quadraticCurveTo(160, 312, 102, 304);
+    ctx.lineTo(104, 138);
+    ctx.lineTo(80, 166);
+    ctx.lineTo(42, 134);
+    ctx.lineTo(86, 68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.stroke();
+
+    // Subtle fabric fold / collar / placket details
+    ctx.save();
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.moveTo(118, 56);
+    ctx.quadraticCurveTo(160, 86, 202, 56);
+    ctx.lineTo(192, 68);
+    ctx.quadraticCurveTo(160, 94, 128, 68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(157, 74, 6, 98);
+    ctx.globalAlpha = 0.65;
+    for (let y = 94; y <= 154; y += 20) {
+      ctx.beginPath(); ctx.arc(160, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(24,21,18,0.12)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(104, 294); ctx.quadraticCurveTo(160, 302, 216, 294); ctx.stroke();
+    ctx.restore();
   } else if (kind === "BOTTOM") {
     ctx.beginPath();
-    ctx.moveTo(96, 54); ctx.lineTo(224, 54); ctx.lineTo(238, 310);
-    ctx.lineTo(176, 310); ctx.lineTo(160, 158); ctx.lineTo(144, 310); ctx.lineTo(82, 310);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.roundRect(56, 175, 92, 90, 22);
-    ctx.roundRect(172, 175, 92, 90, 22);
-    ctx.fill(); ctx.stroke();
+    ctx.moveTo(96, 48);
+    ctx.lineTo(224, 48);
+    ctx.lineTo(240, 312);
+    ctx.lineTo(176, 312);
+    ctx.lineTo(160, 148);
+    ctx.lineTo(144, 312);
+    ctx.lineTo(80, 312);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.stroke();
+
+    // Waistband, seam & pocket hints
+    ctx.save();
     ctx.fillStyle = accentHex;
-    ctx.fillRect(64, 245, 76, 12); ctx.fillRect(180, 245, 76, 12);
+    ctx.globalAlpha = 0.18;
+    ctx.fillRect(96, 48, 128, 22);
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(160, 70); ctx.lineTo(160, 140);
+    ctx.moveTo(98, 72); ctx.quadraticCurveTo(118, 92, 122, 114);
+    ctx.moveTo(222, 72); ctx.quadraticCurveTo(202, 92, 198, 114);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(24,21,18,0.16)";
+    ctx.fillRect(80, 302, 64, 10);
+    ctx.fillRect(176, 302, 64, 10);
+    ctx.restore();
+  } else {
+    // Editorial shoe pair
+    ctx.beginPath();
+    ctx.moveTo(46, 226); ctx.quadraticCurveTo(54, 168, 96, 170);
+    ctx.lineTo(132, 196); ctx.quadraticCurveTo(150, 212, 148, 240);
+    ctx.quadraticCurveTo(146, 258, 122, 260); ctx.lineTo(66, 260);
+    ctx.quadraticCurveTo(44, 258, 46, 226); ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(172, 226); ctx.quadraticCurveTo(180, 168, 222, 170);
+    ctx.lineTo(258, 196); ctx.quadraticCurveTo(276, 212, 274, 240);
+    ctx.quadraticCurveTo(272, 258, 248, 260); ctx.lineTo(192, 260);
+    ctx.quadraticCurveTo(170, 258, 172, 226); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.roundRect(48, 246, 98, 12, 5); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(174, 246, 98, 12, 5); ctx.fill();
+    ctx.strokeStyle = "rgba(24,21,18,0.22)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(92, 184); ctx.lineTo(114, 196);
+    ctx.moveTo(218, 184); ctx.lineTo(240, 196);
+    ctx.stroke();
+    ctx.restore();
   }
   return c.toDataURL("image/png");
 }
@@ -108,7 +200,7 @@ export async function seedIfEmpty() {
   ];
   for (const item of starters) await idbPut("items", item);
   await idbPut("meta", { key: "profile", value: {
-    onboardingCompleted: false,
+    onboardingCompleted: true,
     styleGender: "Men",
     skinTone: "Medium Warm",
     undertone: "Warm / Olive",

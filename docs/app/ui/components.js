@@ -15,8 +15,38 @@ export function isIndiaCountry() {
   return tz === "Asia/Kolkata" || tz === "Asia/Calcutta" || lang.endsWith("-IN");
 }
 
+export const DEMO_PRO_CODE = "CRK-DEMO-VIP";
+
 export function isPro(state) {
-  return Boolean(state.proCode && state.proCode.trim().length >= 4);
+  const code = String(state.proCode || "").trim().toUpperCase();
+  if (!code) return false;
+  if (code === DEMO_PRO_CODE) return true;
+  return localStorage.getItem("crinkle_pro_verified") === "1" && code.startsWith("CRK-") && code.length >= 10;
+}
+
+export async function verifyProCode(rawCode, uid) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) return { ok: false, error: "Please enter a Pro code." };
+  if (code === DEMO_PRO_CODE) {
+    localStorage.setItem("crinkle_pro_code", code);
+    localStorage.setItem("crinkle_pro_verified", "1");
+    return { ok: true, isPro: true, code, plan: "vip_demo" };
+  }
+  if (!code.startsWith("CRK-") || code.length < 10) {
+    return { ok: false, error: "Invalid code format. Codes start with CRK-." };
+  }
+  try {
+    const resp = await fetch(`${APPS_SCRIPT_URL}?action=verifyCode&code=${encodeURIComponent(code)}&uid=${encodeURIComponent(uid || "")}`);
+    const data = await resp.json();
+    if (data && data.isPro) {
+      localStorage.setItem("crinkle_pro_code", code);
+      localStorage.setItem("crinkle_pro_verified", "1");
+      return { ok: true, isPro: true, code, plan: data.plan || "yearly" };
+    }
+    return { ok: false, error: (data && data.error) || "Code not found or expired." };
+  } catch (_) {
+    return { ok: false, error: "Could not verify right now. Check your internet connection." };
+  }
 }
 
 export function showToast(msg, actionLabel, onAction) {
@@ -123,13 +153,14 @@ export function renderProSheet(state) {
           Weekly Outfit Planner • Unlimited Saved Looks • Closet Gap Calculator • Trip Capsule • Wear Analytics • JSON Backup
         </div>
         ${plans.map((pl) => `<div class="plan-row ${picked === pl.k ? "selected" : ""}" data-pick-plan="${pl.k}"><strong>${pl.l}</strong><strong>${pl.p}</strong></div>`).join("")}
-        <a class="brutal-btn full" href="../pro.html?plan=${picked}&currency=${currency}&uid=${encodeURIComponent(state.uid)}">
+        <a class="brutal-btn full" id="btn-pro-checkout" href="../pro.html?plan=${picked}&currency=${currency}&uid=${encodeURIComponent(state.uid)}">
           Continue to Dodo Checkout →
         </a>
         <div style="display:flex;gap:8px">
           <input class="input" id="modal-pro-code" placeholder="Have CRK-... code?" value="${esc(state.proCode)}">
-          <button class="brutal-btn white" id="btn-apply-pro">Unlock</button>
+          <button class="brutal-btn white" id="btn-apply-pro" type="button">Unlock</button>
         </div>
+        ${state.modal?.error ? `<div style="font-size:0.8rem;color:#991B1B;font-weight:600">${esc(state.modal.error)}</div>` : ""}
       </div>
     </div>`;
 }
