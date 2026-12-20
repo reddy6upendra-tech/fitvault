@@ -253,32 +253,25 @@ function createCleanCutoutAndStats(srcCanvas, options = {}) {
   const d = imgData.data;
 
   const { gainR, gainG, gainB } = estimateBorderBackgroundAndWB(d, w, h);
+  const bgClusters = buildBorderBgClusters(d, w, h, 4);
+  const totalBorderCnt = bgClusters.reduce((s, c) => s + c.count, 0) || 1;
+  const domBg = bgClusters[0] || null;
+  const isUniformBorder = Boolean(domBg && (domBg.count / totalBorderCnt) >= 0.62);
 
   let isBg = new Uint8Array(w * h);
-  if (!skipBgRemoval) {
-    // Fast, zero-download Multi-Cluster CIELAB border flood-fill
-    // Handles multi-tone backgrounds (e.g., patterned blue bedsheets + wooden floors + white walls)
-    const bgClusters = buildBorderBgClusters(d, w, h, 6);
+  let bgRemoved = false;
+  if (!skipBgRemoval && isUniformBorder) {
+    // Conservative single-dominant-cluster flood-fill (tight tolerance prevents eating white/grey/cream clothes)
     const queue = new Int32Array(w * h);
     let qHead = 0, qTail = 0;
-    const labTol = 20.5;
-    const maxBgDist = (r, g, b) => {
-      let best = Infinity;
-      const pxLab = rgbToLab(r, g, b);
-      for (let k = 0; k < bgClusters.length; k++) {
-        const dl = labDistance(pxLab, bgClusters[k].lab);
-        if (dl < best) best = dl;
-      }
-      return best;
-    };
+    const labTol = 11.5;
 
     const pushBg = (x, y) => {
       if (x < 0 || x >= w || y < 0 || y >= h) return;
       const p = y * w + x;
       if (isBg[p]) return;
       const i = p * 4;
-      const dist = maxBgDist(d[i], d[i + 1], d[i + 2]);
-      if (dist <= labTol) {
+      if (labDistance(rgbToLab(d[i], d[i + 1], d[i + 2]), domBg.lab) <= labTol) {
         isBg[p] = 1;
         queue[qTail++] = p;
       }
@@ -292,29 +285,39 @@ function createCleanCutoutAndStats(srcCanvas, options = {}) {
       pushBg(x + 1, y); pushBg(x - 1, y); pushBg(x, y + 1); pushBg(x, y - 1);
     }
 
-    // Check if flood-fill ate almost everything (e.g., white shirt on white bedsheet)
     let bgCount = 0;
     for (let p = 0; p < w * h; p++) if (isBg[p]) bgCount++;
     const bgRatio = bgCount / (w * h);
-    if (bgRatio > 0.92 || bgRatio < 0.02) {
-      // Fall back to keeping original pixels untouched (no destructive wipe)
+    const fgRatio = 1 - bgRatio;
+    if (bgRatio > 0.85 || bgRatio < 0.03 || fgRatio < 0.12) {
+      // Never shred the garment — keep original crisp photo intact
       isBg = new Uint8Array(w * h);
     } else {
       isBg = isolatePrimaryComponents(isBg, w, h);
+      let fgAfter = 0;
+      for (let p = 0; p < w * h; p++) if (!isBg[p]) fgAfter++;
+      if (fgAfter < w * h * 0.12) {
+        isBg = new Uint8Array(w * h);
+      } else {
+        bgRemoved = true;
+      }
     }
   }
 
   let minX = w, minY = h, maxX = 0, maxY = 0, fgCount = 0;
   const rawPixels = [];
+  const rawPixelsAllCenter = [];
   let lumSum = 0, lumSqSum = 0, hTrans = 0, hSamples = 0;
   const step = Math.max(1, Math.floor(Math.min(w, h) / 140));
+  const cX0 = Math.floor(w * 0.22), cX1 = Math.floor(w * 0.78);
+  const cY0 = Math.floor(h * 0.18), cY1 = Math.floor(h * 0.82);
 
   for (let y = 0; y < h; y++) {
     let prevLumH = -1;
     const sampleRow = y % step === 0;
     for (let x = 0; x < w; x++) {
       const p = y * w + x, i = p * 4;
-      if (isBg[p]) {
+      if (bgRemoved && isBg[p]) {
         d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255;
         prevLumH = -1;
         continue;
@@ -324,36 +327,55 @@ function createCleanCutoutAndStats(srcCanvas, options = {}) {
       if (y < minY) minY = y; if (y > maxY) maxY = y;
 
       if (sampleRow && x % step === 0) {
-        const interiorOk = x > 2 && x + 2 < w && y > 2 && y + 2 < h &&
-          !isBg[p - 2] && !isBg[p + 2] && !isBg[p - 2 * w] && !isBg[p + 2 * w];
-        if (interiorOk) {
+        const inSampleZone = bgRemoved
+          ? (x > 2 && x + 2 < w && y > 2 && y + 2 < h &&
+             !isBg[p - 2] && !isBg[p + 2] && !isBg[p - 2 * w] && !isBg[p + 2 * w])
+          : (x >= cX0 && x <= cX1 && y >= cY0 && y <= cY1);
+        if (inSampleZone) {
           const r = d[i], g = d[i + 1], b = d[i + 2];
           const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          rawPixels.push({ r, g, b, lum });
-          lumSum += lum;
-          lumSqSum += lum * lum;
-          if (prevLumH >= 0 && Math.abs(lum - prevLumH) > 22) hTrans++;
-          prevLumH = lum;
-          hSamples++;
+          const pxObj = { r, g, b, lum };
+          rawPixelsAllCenter.push(pxObj);
+          // When background wasn't cleanly removed, reject pixels matching the dominant border color
+          // so grey floors / blue bedsheets don't overpower the garment's real color
+          const matchesBorder = !bgRemoved && domBg &&
+            labDistance(rgbToLab(r, g, b), domBg.lab) <= 14.5;
+          if (!matchesBorder) {
+            rawPixels.push(pxObj);
+            lumSum += lum;
+            lumSqSum += lum * lum;
+            if (prevLumH >= 0 && Math.abs(lum - prevLumH) > 22) hTrans++;
+            prevLumH = lum;
+            hSamples++;
+          } else {
+            prevLumH = -1;
+          }
         } else {
           prevLumH = -1;
         }
       }
     }
   }
+  if (rawPixels.length < 30 && rawPixelsAllCenter.length > 0) {
+    rawPixels.push(...rawPixelsAllCenter);
+  }
 
-  // Write cleaned background back for cutout display
-  if (!skipBgRemoval) {
+  // Write cleaned background back only when we actually produced a clean non-destructive cutout
+  if (bgRemoved) {
     ctx.putImageData(imgData, 0, 0);
   }
 
   // Vertical luminance transitions for Striped vs Checked distinction
+  const vX0 = bgRemoved ? minX : cX0;
+  const vX1 = bgRemoved ? maxX : cX1;
+  const vY0 = bgRemoved ? minY : cY0;
+  const vY1 = bgRemoved ? maxY : cY1;
   let vTrans = 0, vSamples = 0;
-  for (let x = minX; x <= maxX; x += step) {
+  for (let x = vX0; x <= vX1; x += step) {
     let prevLumV = -1;
-    for (let y = minY; y <= maxY; y += step) {
+    for (let y = vY0; y <= vY1; y += step) {
       const p = y * w + x;
-      if (!isBg[p]) {
+      if (!bgRemoved || !isBg[p]) {
         const i = p * 4;
         const lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
         if (prevLumV >= 0 && Math.abs(lum - prevLumV) > 22) vTrans++;
@@ -508,7 +530,7 @@ function createCleanCutoutAndStats(srcCanvas, options = {}) {
   }
 
   let outCanvas = srcCanvas;
-  if (!skipBgRemoval && fgCount > w * h * 0.03 && maxX > minX && maxY > minY) {
+  if (bgRemoved && fgCount > w * h * 0.03 && maxX > minX && maxY > minY) {
     const pad = 14;
     const cx0 = Math.max(0, minX - pad), cy0 = Math.max(0, minY - pad);
     const cw = Math.min(w - cx0, maxX - minX + 1 + pad * 2);
@@ -890,7 +912,7 @@ export async function analyzeGarmentFile(file, options = {}) {
     if (tta && tta.garmentProbs) {
       const cls = fuseClassification(tta.garmentProbs, stats, options.categoryHint);
 
-      // Fuse neural pattern head (v5) cleanly — default to Solid to avoid bedsheet/fold false "Checked"
+      // Fuse neural pattern head (v5) cleanly — require strong evidence for Checked on bottoms
       let cleanPattern = stats.strongCheckered ? "Checked" : "Solid";
       let patternConfidence = 0.5;
       if (tta.patternProbs) {
@@ -899,14 +921,19 @@ export async function analyzeGarmentFile(file, options = {}) {
         const neuralPattern = PATTERN_CLASSES[pIdx];
         if (neuralPattern === "Solid" && pConf >= 0.34 && !stats.strongCheckered) {
           cleanPattern = "Solid";
-        } else if (neuralPattern !== "Solid" && pConf >= 0.54) {
+        } else if (neuralPattern !== "Solid" && pConf >= 0.58) {
           cleanPattern = neuralPattern;
         }
       }
       if (cleanPattern === "Checked" &&
           ["Denim Jeans", "Trousers", "Shorts", "Dress", "Skirt"].includes(cls.subCategory) &&
-          patternConfidence < 0.72 && !stats.strongCheckered) {
+          !(patternConfidence >= 0.72 && stats.strongCheckered)) {
         cleanPattern = "Solid";
+      }
+
+      // Auto-straighten sideways bottoms even when orientation head confidence was low
+      if (cls.category === "BOTTOM" && cutoutCanvas.width > cutoutCanvas.height * 1.18) {
+        cutoutCanvas = rotateCanvas(cutoutCanvas, 90);
       }
 
       // Fuse neural formality head (v5) when confident
