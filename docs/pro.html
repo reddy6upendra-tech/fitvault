@@ -3,7 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crinkle Pro — Dodo Payments Checkout</title>
+  <title>Crinkle Pro — Weekly Planner, Cost-Per-Wear, Packing &amp; Backup</title>
+  <meta name="description" content="Core daily wardrobe features stay free forever. Upgrade to Crinkle Pro for peace-of-mind local JSON backup, trip packing capsules, weekly outfit planning, cost-per-wear insights, and closet gap analysis." />
+  <link rel="canonical" href="https://reddy6upendra-tech.github.io/fitvault/pro.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Crinkle" />
+  <meta property="og:title" content="Crinkle Pro — Capsule Planning, Cost-Per-Wear &amp; Backup" />
+  <meta property="og:description" content="Keep daily outfit generation free forever. Unlock JSON backup, trip packing capsules, cost-per-wear analytics, and weekly planning—still 100% offline with zero account login." />
+  <meta property="og:url" content="https://reddy6upendra-tech.github.io/fitvault/pro.html" />
+  <meta property="og:image" content="https://reddy6upendra-tech.github.io/fitvault/screenshots/screen-fit-flatlay.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Crinkle Pro — Capsule Planning &amp; Local Backup" />
+  <meta name="twitter:description" content="Support indie development and unlock power-user tools: JSON backup, trip packing capsules, and cost-per-wear insights." />
+  <meta name="twitter:image" content="https://reddy6upendra-tech.github.io/fitvault/screenshots/screen-fit-flatlay.png" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -42,9 +56,9 @@
 
   <main class="pro-wrap">
     <div id="checkout-view" class="card">
-      <span class="pill champagne">Offline Pro • Zero Account Needed</span>
-      <h1 class="serif" style="font-size: clamp(1.9rem, 4vw, 2.5rem); margin: 10px 0 6px;">Unlock Crinkle Pro</h1>
-      <p style="color: var(--taupe); margin-bottom: 16px;">Weekly Outfit Planner, Cost-Per-Wear &amp; Unworn Insights, Closet Gap Calculator, Trip Packing Capsule &amp; Local JSON Backup.</p>
+      <span class="pill champagne">Core Free Forever • Support Indie Dev</span>
+      <h1 class="serif" style="font-size: clamp(1.9rem, 4vw, 2.5rem); margin: 10px 0 6px;">Upgrade to Crinkle Pro</h1>
+      <p style="color: var(--taupe); margin-bottom: 16px;">Your everyday closet &amp; outfit rails stay free with no limits. Pro unlocks peace-of-mind <strong>Local JSON Backup</strong>, <strong>Trip Packing Capsules</strong>, <strong>Cost-Per-Wear Insights</strong>, <strong>Weekly Outfit Planner</strong>, and <strong>Closet Gap Calculator</strong>—still 100% offline with no account needed.</p>
 
       <div id="plans-list"></div>
 
@@ -117,17 +131,17 @@
   </footer>
 
   <script>
-    // Dodo Payments Test Mode Checkout Links (swap to https://checkout.dodopayments.com/buy/<live_pdt_id> when going live):
+    // Dodo Payments LIVE Checkout Links (activates automatically once Dodo account verification is approved):
     const DODO_LINKS = {
       INR: {
-        monthly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNdVILrDg3MAMeiFT",
-        yearly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNf9IBGcR4ElyxK3O",
-        lifetime: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNgzMMSY7MV7ExBV2"
+        monthly: "https://checkout.dodopayments.com/buy/pdt_0NuTGwxqGT01i1y9Smt9u",
+        yearly: "https://checkout.dodopayments.com/buy/pdt_0NuTGwzGfUxncC8vVNZu3",
+        lifetime: "https://checkout.dodopayments.com/buy/pdt_0NuTGx0Xzc6BvCfzkatIT"
       },
       USD: {
-        monthly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNiCvT8K6mOYPga0r",
-        yearly: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNjOBmlP5iH3zSCNc",
-        lifetime: "https://test.checkout.dodopayments.com/buy/pdt_0NuQvNkq7OlE6Al3x1x3f"
+        monthly: "https://checkout.dodopayments.com/buy/pdt_0NuTGx1nmcYCLu8rY0Qdb",
+        yearly: "https://checkout.dodopayments.com/buy/pdt_0NuTGx3U1rBl6fh3m9oFw",
+        lifetime: "https://checkout.dodopayments.com/buy/pdt_0NuTGx4hbbexNpv4uZpvC"
       }
     };
 

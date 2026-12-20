@@ -9,32 +9,76 @@
   <meta name="keywords" content="digital wardrobe app, digital closet app, outfit planner app, wardrobe organizer app, closet organizer app, capsule wardrobe planner app, virtual closet app, outfit calendar app, best wardrobe apps for iPhone and Android, Crinkle app" />
   <link rel="canonical" href="https://reddy6upendra-tech.github.io/fitvault/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="CRINKLE — Private Digital Wardrobe &amp; Outfit Planner" />
-  <meta property="og:description" content="Full closet, nothing to wear? Launch Crinkle instantly in your browser—mix &amp; match outfits on rails, organize clothes on horizontal racks, and track your daily lookbook privately." />
+  <meta property="og:site_name" content="Crinkle" />
+  <meta property="og:title" content="Crinkle — Private Offline Digital Wardrobe &amp; Outfit Planner" />
+  <meta property="og:description" content="Full closet, nothing to wear? Launch Crinkle instantly in your browser—no sign-up, no cloud uploads, no subscription. Mix &amp; match outfits on rails and track your daily lookbook." />
   <meta property="og:url" content="https://reddy6upendra-tech.github.io/fitvault/" />
-  <meta property="og:image" content="https://reddy6upendra-tech.github.io/fitvault/assets/icon-512.png" />
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="CRINKLE — Digital Wardrobe &amp; Outfit Planner" />
-  <meta name="twitter:description" content="Private offline digital closet, mix &amp; match outfit rails, and lookbook spread for iPhone &amp; Android." />
-  <meta name="twitter:image" content="https://reddy6upendra-tech.github.io/fitvault/assets/icon-512.png" />
+  <meta property="og:image" content="https://reddy6upendra-tech.github.io/fitvault/screenshots/screen-fit-flatlay.png" />
+  <meta property="og:image:alt" content="Crinkle digital wardrobe and daily outfit lookbook preview" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Crinkle — Offline Digital Wardrobe &amp; Outfit Planner" />
+  <meta name="twitter:description" content="No sign-up, no cloud, free core forever. Swipeable outfit rails, smart closet racks, and daily lookbook for iPhone &amp; Android." />
+  <meta name="twitter:image" content="https://reddy6upendra-tech.github.io/fitvault/screenshots/screen-fit-flatlay.png" />
   <link rel="icon" type="image/png" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="manifest" href="app/manifest.webmanifest" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "Crinkle",
-    "applicationCategory": "LifestyleApplication",
-    "operatingSystem": "iOS, Android, Web",
-    "url": "https://reddy6upendra-tech.github.io/fitvault/app/",
-    "browserRequirements": "Requires JavaScript. Works offline after first load.",
-    "description": "Offline-first digital wardrobe organizer, mix-and-match outfit planner, and personal lookbook web app for iPhone and Android.",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Crinkle",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "iOS, Android, Web",
+        "url": "https://reddy6upendra-tech.github.io/fitvault/app/",
+        "browserRequirements": "Requires JavaScript. Works offline after first load.",
+        "screenshot": "https://reddy6upendra-tech.github.io/fitvault/screenshots/screen-fit-flatlay.png",
+        "featureList": [
+          "100% offline on-device storage with zero cloud uploads",
+          "No account or sign-up required",
+          "Pre-loaded demo wardrobe for instant tryout",
+          "Swipeable mix-and-match outfit rails and laundry cooldowns",
+          "Automatic on-device background trimming and color detection",
+          "Monthly outfit calendar and shareable PNG lookbook cards"
+        ],
+        "description": "Offline-first digital wardrobe organizer, mix-and-match outfit planner, and personal lookbook web app for iPhone and Android.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can I try Crinkle without uploading my own clothes first?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes! Crinkle opens straight onto the Mix & Match rails with a curated demo wardrobe so you can swipe, lock favorite pieces, shuffle, and explore the calendar immediately. You can clear demo items anytime or when you upload your own photos."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Crinkle work on both iPhone and Android?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Crinkle runs directly inside Safari on iPhone and Chrome on Android as an installable Web App (PWA). Tap Share -> Add to Home Screen (iPhone) or Install (Android) for instant offline access."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do my wardrobe photos ever leave my device?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Never. All scanning, background trimming, color extraction, outfit rails, and calendar logs stay strictly on your device inside browser storage."
+            }
+          }
+        ]
+      }
+    ]
   }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -255,6 +299,25 @@
         </div>
       </div>
     </section>
+
+    <!-- Lightweight Feedback Section -->
+    <section id="feedback" class="section" style="padding-top: 0;">
+      <div class="container" style="max-width: 640px;">
+        <div class="card" style="text-align:left;">
+          <span class="pill champagne">Help Shape Crinkle</span>
+          <h2 class="serif" style="font-size:1.55rem;margin:10px 0 6px;">Got Feedback or a Feature Idea?</h2>
+          <p style="color:var(--taupe);font-size:0.9rem;margin-bottom:14px;">Tell us what would make you open Crinkle every morning. No account required—messages go straight to the maker.</p>
+          <form id="landing-feedback-form" style="display:grid;gap:10px;">
+            <textarea id="fb-msg" rows="3" required placeholder="What worked well, what felt clunky, or what feature should we build next?" style="width:100%;padding:10px 12px;border:1px solid var(--hairline);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;resize:vertical;"></textarea>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <input id="fb-contact" type="text" placeholder="Email or @handle (optional, if you'd like a reply)" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--hairline);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;" />
+              <button type="submit" class="btn sm sage" id="fb-submit-btn">Send Feedback →</button>
+            </div>
+            <div id="fb-status" role="status" style="font-size:0.84rem;color:var(--taupe);min-height:1.1em;"></div>
+          </form>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -263,6 +326,7 @@
       <div class="nav-links">
         <a class="nav-link nav-keep" href="app/index.html">Web App</a>
         <a class="nav-link nav-keep" href="pro.html">Crinkle Pro</a>
+        <a class="nav-link nav-keep" href="#feedback">Feedback</a>
         <a class="nav-link nav-keep" href="privacy.html">Privacy</a>
       </div>
     </div>
@@ -295,6 +359,44 @@
       document.querySelectorAll('a[href="app/index.html"]').forEach(function (el) {
         el.addEventListener("click", function () { track("cta_launch_pwa", { label: (el.textContent || "").trim() }); });
       });
+      var fbForm = document.getElementById("landing-feedback-form");
+      if (fbForm) {
+        fbForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var msgEl = document.getElementById("fb-msg");
+          var contactEl = document.getElementById("fb-contact");
+          var statusEl = document.getElementById("fb-status");
+          var btn = document.getElementById("fb-submit-btn");
+          var msg = (msgEl.value || "").trim();
+          if (!msg) return;
+          btn.disabled = true;
+          statusEl.textContent = "Sending...";
+          fetch(ENDPOINT, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+              type: "feedback",
+              source: "web-landing",
+              rating: 5,
+              category: "Landing Feedback",
+              message: msg,
+              contact: (contactEl.value || "").trim(),
+              appVersion: "web-landing",
+              deviceModel: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "iOS Safari" : (/Android/i.test(navigator.userAgent) ? "Android Chrome" : "Web"),
+              installId: uid
+            })
+          }).then(function () {
+            msgEl.value = "";
+            contactEl.value = "";
+            statusEl.textContent = "Thanks! Your feedback was sent straight to the maker.";
+            btn.disabled = false;
+          }).catch(function () {
+            statusEl.textContent = "Could not send right now—please try again in a moment.";
+            btn.disabled = false;
+          });
+        });
+      }
     })();
   </script>
 </body>
