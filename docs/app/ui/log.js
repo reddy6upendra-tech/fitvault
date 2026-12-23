@@ -1,5 +1,5 @@
 /* CalendarLogScreen.kt 1:1 — Monthly Calendar Grid + Lookbook Magazine Spreads + Weekly Plan★ + Insights★ */
-import { esc, isIndiaCountry, isPro } from "./components.js";
+import { esc, hasFullAccess, isIndiaCountry } from "./components.js";
 
 function renderMonthCalendar(state) {
   const now = new Date();
@@ -73,7 +73,7 @@ export function renderLogScreen(state) {
 
     body = `${banner}${renderMonthCalendar(state)}${state.selectedCalDay ? `<button class="tag-chip" id="cal-clear-day">Show All Dates</button>` : ""}${spreads}`;
   } else if (state.logSub === "WEEKLY") {
-    if (!isPro(state)) {
+    if (!hasFullAccess(state)) {
       body = `
         <div class="brutal-card yellow">
           <h3 class="serif" style="font-size:1.3rem">Weekly Capsule Planner ★</h3>
@@ -91,7 +91,7 @@ export function renderLogScreen(state) {
       }).join("");
     }
   } else {
-    if (!isPro(state)) {
+    if (!hasFullAccess(state)) {
       body = `
         <div class="brutal-card yellow">
           <h3 class="serif" style="font-size:1.3rem">Wear Analytics &amp; Cost-Per-Wear ★</h3>

@@ -134,6 +134,62 @@ export async function shareLookCard(pieces, subtitle) {
   showToast("Lookbook PNG saved");
 }
 
+export const TRIAL_DURATION_MS = 3 * 24 * 60 * 60 * 1000;
+
+export function getTrialInfo(state) {
+  if (isPro(state)) return { status: "pro", active: true, remainingMs: 0, label: "Pro Active" };
+  const start = Number(state.trialStartMs) || Date.now();
+  const remainingMs = Math.max(0, TRIAL_DURATION_MS - (Date.now() - start));
+  if (remainingMs <= 0) return { status: "expired", active: false, remainingMs: 0, label: "Trial ended" };
+  const hrs = Math.floor(remainingMs / (60 * 60 * 1000));
+  const d = Math.floor(hrs / 24);
+  const h = hrs % 24;
+  const label = d > 0 ? `${d}d ${h}h left` : `${Math.max(1, hrs)}h left`;
+  return { status: "trial", active: true, remainingMs, label };
+}
+
+export function hasFullAccess(state) {
+  return isPro(state) || getTrialInfo(state).active;
+}
+
+export function renderTrialBanner(state) {
+  const info = getTrialInfo(state);
+  if (info.status !== "trial") return "";
+  return `
+    <div class="brutal-card yellow" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div style="font-size:0.8rem"><strong>3-Day Free Trial</strong> • ${esc(info.label)}</div>
+      <button class="tag-chip selected lime" id="btn-trial-upgrade" type="button">Upgrade</button>
+    </div>`;
+}
+
+export function renderHardPaywall(state) {
+  const india = isIndiaCountry();
+  const currency = india ? "INR" : "USD";
+  const plans = india
+    ? [{ k: "monthly", l: "Monthly", p: "₹49 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 49%)", p: "₹299 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "₹999 once" }]
+    : [{ k: "monthly", l: "Monthly", p: "$2.99 / mo" }, { k: "yearly", l: "Yearly • Best Value (Save 58%)", p: "$14.99 / yr" }, { k: "lifetime", l: "Lifetime • One-Time", p: "$49.99 once" }];
+  const picked = state.paywallPlan || "yearly";
+  return `
+    <div class="brutal-card yellow" style="text-align:center">
+      <span class="status-badge">3-DAY TRIAL ENDED</span>
+      <h2 class="serif" style="font-size:1.75rem;margin:8px 0 6px">Keep Your Crinkle Wardrobe</h2>
+      <p style="font-size:0.86rem;color:var(--muted)">
+        Your 3-day full-access trial has ended. Subscribe to unlock Mix &amp; Match Rails, Closet Racks, Calendar, Weekly Planner, Closet Gap, Trip Capsule, Insights &amp; Backup.
+      </p>
+    </div>
+    <div class="brutal-card" style="display:flex;flex-direction:column;gap:10px">
+      ${plans.map((pl) => `<div class="plan-row ${picked === pl.k ? "selected" : ""}" data-pw-plan="${pl.k}"><strong>${pl.l}</strong><strong>${pl.p}</strong></div>`).join("")}
+      <a class="brutal-btn full" id="btn-pw-checkout" href="../pro.html?plan=${picked}&currency=${currency}&uid=${encodeURIComponent(state.uid)}">
+        Subscribe to Crinkle Pro →
+      </a>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <input class="input" id="pw-pro-code" placeholder="Have CRK-... activation code?" value="${esc(state.proCode)}">
+        <button class="brutal-btn white" id="btn-pw-apply" type="button">Unlock</button>
+      </div>
+      ${state.paywallError ? `<div style="font-size:0.8rem;color:#991B1B;font-weight:600">${esc(state.paywallError)}</div>` : ""}
+    </div>`;
+}
+
 export function renderProSheet(state) {
   const india = isIndiaCountry();
   const currency = india ? "INR" : "USD";

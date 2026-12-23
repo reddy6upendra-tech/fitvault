@@ -1,4 +1,4 @@
-const CACHE_NAME = "crinkle-pwa-v2.5.0";
+const CACHE_NAME = "crinkle-pwa-v2.6.0";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

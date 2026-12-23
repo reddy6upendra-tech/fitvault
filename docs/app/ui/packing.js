@@ -1,9 +1,9 @@
 /* TripPackingScreen.kt 1:1 — Pro 2-14 Day Packing Capsule */
 import { buildTripCapsule } from "../engines/packing.js";
-import { esc, isPro } from "./components.js";
+import { esc, hasFullAccess } from "./components.js";
 
 export function renderPackingScreen(state) {
-  if (!isPro(state)) {
+  if (!hasFullAccess(state)) {
     return `
       <div class="brutal-card yellow">
         <h3 class="serif" style="font-size:1.35rem">Trip &amp; Packing Capsule ★</h3>

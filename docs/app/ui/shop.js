@@ -1,9 +1,9 @@
 /* ShopScreen.kt / Closet Gap 1:1 */
 import { computeClosetGaps } from "../engines/gap.js";
-import { esc, isPro } from "./components.js";
+import { esc, hasFullAccess } from "./components.js";
 
 export function renderShopScreen(state) {
-  if (!isPro(state)) {
+  if (!hasFullAccess(state)) {
     return `
       <div class="brutal-card yellow">
         <h3 class="serif" style="font-size:1.35rem">Closet Gap &amp; Shopping ★</h3>

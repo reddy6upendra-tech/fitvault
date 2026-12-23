@@ -2,7 +2,7 @@
 import { CATEGORIES, DEFAULT_COOLDOWNS, idbDelete, idbGet, idbGetAll, idbPut, seedIfEmpty } from "./db/store.js";
 import { analyzeGarmentFile, ensureModel, getMlStatus } from "./ml/vision.js";
 import { railPools } from "./engines/stylist.js";
-import { APPS_SCRIPT_URL, esc, isPro, renderProSheet, shareLookCard, showToast, verifyProCode } from "./ui/components.js";
+import { APPS_SCRIPT_URL, esc, getTrialInfo, hasFullAccess, isPro, renderHardPaywall, renderProSheet, renderTrialBanner, shareLookCard, showToast, verifyProCode } from "./ui/components.js";
 import { trackEvent, trackFeedback } from "./ui/analytics.js";
 import { renderOnboarding } from "./ui/onboarding.js";
 import { bindRailScrollSync, renderFitScreen } from "./ui/fit.js";
@@ -40,6 +40,10 @@ const state = {
   dark: localStorage.getItem("crinkle_dark") === "1",
   uid: localStorage.getItem("crinkle_uid") || ("pwa_" + Math.random().toString(36).slice(2, 10)),
   proCode: localStorage.getItem("crinkle_pro_code") || "",
+  trialStartMs: Number(localStorage.getItem("crinkle_trial_start_ms") || 0),
+  paywallPlan: "yearly",
+  paywallError: "",
+  trialExpiredTracked: false,
   deferredPrompt: null,
   rating: 5,
   feedbackMsg: "",
@@ -178,6 +182,23 @@ function render() {
   document.body.classList.toggle("dark", state.dark);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute("content", state.dark ? "#111010" : "#FAF7F2");
+  const unlocked = hasFullAccess(state);
+  if (!unlocked) {
+    $("#topbar-title").textContent = "CRINKLE PRO";
+    $("#topbar-sub").textContent = "3-Day Free Trial Ended";
+    $("#topbar-action").innerHTML = `<a class="tag-chip" href="../index.html" style="text-decoration:none">Website</a>`;
+    $(".bottom-nav").style.display = "none";
+    $("#app-root").innerHTML = renderHardPaywall(state);
+    if (!state.trialExpiredTracked) {
+      state.trialExpiredTracked = true;
+      trackEvent("trial_expired_paywall", state.uid);
+    }
+    bindPaywallEvents();
+    renderModal();
+    return;
+  }
+
+  const trialBanner = renderTrialBanner(state);
   const cleanCount = state.items.filter((i) => i.availabilityStatus === "CLEAN").length;
   const topBarMeta = {
     onboarding: ["CRINKLE SETUP", "100% On-Device Wardrobe", `<button class="tag-chip" id="ob-skip">Skip</button>`],
@@ -203,11 +224,11 @@ function render() {
 
   const root = $("#app-root");
   if (state.route === "onboarding") root.innerHTML = renderOnboarding(state);
-  else if (state.route === "fit") root.innerHTML = renderFitScreen(state);
-  else if (state.route === "closet") root.innerHTML = renderClosetScreen(state);
+  else if (state.route === "fit") root.innerHTML = trialBanner + renderFitScreen(state);
+  else if (state.route === "closet") root.innerHTML = trialBanner + renderClosetScreen(state);
   else if (state.route === "closet_detail") root.innerHTML = renderItemDetailScreen(state);
-  else if (state.route === "log") root.innerHTML = renderLogScreen(state);
-  else if (state.route === "studio") root.innerHTML = renderStudioScreen(state);
+  else if (state.route === "log") root.innerHTML = trialBanner + renderLogScreen(state);
+  else if (state.route === "studio") root.innerHTML = trialBanner + renderStudioScreen(state);
   else if (state.route === "studio_profile") root.innerHTML = renderProfileScreen(state);
   else if (state.route === "studio_settings") root.innerHTML = renderSettingsScreen(state);
   else if (state.route === "studio_packing") root.innerHTML = renderPackingScreen(state);
@@ -219,7 +240,37 @@ function render() {
   renderModal();
 }
 
+function bindPaywallEvents() {
+  document.querySelectorAll("[data-pw-plan]").forEach((el) => {
+    el.onclick = () => {
+      state.paywallPlan = el.dataset.pwPlan;
+      state.paywallError = "";
+      trackEvent("pro_plan_click", state.uid, { plan: state.paywallPlan, source: "hard_paywall" });
+      render();
+    };
+  });
+  const chk = $("#btn-pw-checkout");
+  if (chk) chk.onclick = () => { trackEvent("pro_checkout_start", state.uid, { plan: state.paywallPlan, source: "hard_paywall" }); };
+  const ap = $("#btn-pw-apply");
+  if (ap) ap.onclick = async () => {
+    const raw = ($("#pw-pro-code").value || "").trim();
+    ap.disabled = true; ap.textContent = "Checking...";
+    const res = await verifyProCode(raw, state.uid);
+    if (res.isPro) {
+      state.proCode = res.code;
+      state.paywallError = "";
+      trackEvent("pro_code_unlock", state.uid, { code: res.code, plan: res.plan, source: "hard_paywall" });
+      render();
+      showToast("Crinkle Pro unlocked! 🎉");
+    } else {
+      state.paywallError = res.error || "Invalid activation code.";
+      render();
+    }
+  };
+}
+
 function bindEvents() {
+  const tu = $("#btn-trial-upgrade"); if (tu) tu.onclick = () => { trackEvent("pro_sheet_open", state.uid, { route: "trial_banner" }); state.modal = { type: "pro" }; renderModal(); };
   document.querySelectorAll("[data-nav]").forEach((el) => {
     el.onclick = () => {
       state.route = el.dataset.nav;
@@ -417,7 +468,7 @@ function bindEvents() {
   document.querySelectorAll("[data-cd-dec]").forEach((b) => { b.onclick = async () => { const c = b.dataset.cdDec; state.cooldowns[c] = Math.max(0, (state.cooldowns[c] ?? 2) - 1); await idbPut("meta", { key: "cooldown_rules", value: state.cooldowns }); render(); }; });
   document.querySelectorAll("[data-cd-inc]").forEach((b) => { b.onclick = async () => { const c = b.dataset.cdInc; state.cooldowns[c] = Math.min(30, (state.cooldowns[c] ?? 2) + 1); await idbPut("meta", { key: "cooldown_rules", value: state.cooldowns }); render(); }; });
   const dbtn = $("#btn-toggle-dark"); if (dbtn) dbtn.onclick = () => { state.dark = !state.dark; localStorage.setItem("crinkle_dark", state.dark ? "1" : "0"); render(); };
-  const exp = $("#btn-export-json"); if (exp) exp.onclick = () => { if (!isPro(state)) { trackEvent("pro_sheet_open", state.uid, { route: "json_export" }); state.modal = { type: "pro" }; renderModal(); return; } trackEvent("pro_feature_use", state.uid, { feature: "json_export" }); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ items: state.items, logs: state.logs, planner: state.planner, cooldowns: state.cooldowns }, null, 2)], { type: "application/json" })); a.download = `crinkle-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); showToast("JSON Backup exported"); };
+  const exp = $("#btn-export-json"); if (exp) exp.onclick = () => { if (!hasFullAccess(state)) { trackEvent("pro_sheet_open", state.uid, { route: "json_export" }); state.modal = { type: "pro" }; renderModal(); return; } trackEvent("pro_feature_use", state.uid, { feature: "json_export" }); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ items: state.items, logs: state.logs, planner: state.planner, cooldowns: state.cooldowns }, null, 2)], { type: "application/json" })); a.download = `crinkle-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); showToast("JSON Backup exported"); };
   const imp = $("#btn-import-json"); if (imp) imp.onclick = () => $("#json-restore-picker").click();
   document.querySelectorAll("[data-star]").forEach((b) => { b.onclick = () => { state.rating = Number(b.dataset.star); render(); }; });
   const fb = $("#fb-msg"); if (fb) fb.oninput = (e) => { state.feedbackMsg = e.target.value; };
@@ -465,6 +516,15 @@ async function init() {
   const cd = await idbGet("meta", "cooldown_rules"); if (cd?.value) state.cooldowns = cd.value;
   const prof = await idbGet("meta", "profile"); if (prof?.value) state.profile = prof.value;
   if (!state.profile.onboardingCompleted) state.route = "onboarding";
+
+  const savedTrial = await idbGet("meta", "trial_start_ms");
+  const lsTrial = Number(localStorage.getItem("crinkle_trial_start_ms") || 0);
+  const idbTrial = Number(savedTrial?.value || 0);
+  if (lsTrial > 0 && idbTrial > 0) state.trialStartMs = Math.min(lsTrial, idbTrial);
+  else if (lsTrial > 0 || idbTrial > 0) state.trialStartMs = lsTrial || idbTrial;
+  else state.trialStartMs = Date.now();
+  localStorage.setItem("crinkle_trial_start_ms", String(state.trialStartMs));
+  await idbPut("meta", { key: "trial_start_ms", value: state.trialStartMs });
 
   const isFirstOpen = !localStorage.getItem("crinkle_seen_pwa");
   localStorage.setItem("crinkle_seen_pwa", "1");
